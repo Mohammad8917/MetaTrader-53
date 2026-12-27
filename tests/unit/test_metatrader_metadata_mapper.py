@@ -123,6 +123,7 @@ def test_mapper_rejects_missing_connected_symbol_catalogue() -> None:
         ({"name": 123, "build": 5410, "connected": True}, "name"),
         ({"name": "MetaTrader 5", "connected": True}, "build/version"),
         ({"name": "MetaTrader 5", "build": True, "connected": True}, "build/version"),
+        ({"name": "MetaTrader 5", "build": " ", "connected": True}, "build/version"),
     ],
 )
 def test_mapper_rejects_missing_or_invalid_terminal_identity_fields(

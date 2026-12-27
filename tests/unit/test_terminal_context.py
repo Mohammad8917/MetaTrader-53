@@ -309,6 +309,22 @@ def test_instrument_rejects_invalid_digits(digits: int | bool) -> None:
         )
 
 
+def test_instrument_rejects_empty_symbol() -> None:
+    with pytest.raises(ValueError, match="symbol"):
+        InstrumentDescriptor(
+            symbol="   ",
+            description="",
+            base_currency=None,
+            quote_currency=None,
+            profit_currency=None,
+            margin_currency=None,
+            digits=None,
+            point=None,
+            tick_size=None,
+            contract_size=None,
+        )
+
+
 def test_instrument_preserves_unknown_precision_as_unknown() -> None:
     instrument = InstrumentDescriptor(
         symbol="CUSTOM",
