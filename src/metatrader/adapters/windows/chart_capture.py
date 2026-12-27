@@ -1,0 +1,246 @@
+"""Read-only screenshot capture for a visible MetaTrader 5 chart on Windows."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from types import TracebackType
+from typing import Protocol, cast
+
+from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
+
+_MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+class ChartCaptureError(RuntimeError):
+    """Raised when a trustworthy chart screenshot cannot be produced."""
+
+
+@dataclass(frozen=True, slots=True)
+class _ChartIdentity:
+    symbol: str
+    timeframe: str
+
+
+class _Rectangle(Protocol):
+    left: int
+    top: int
+    right: int
+    bottom: int
+
+
+class _ElementInfo(Protocol):
+    control_type: str
+    name: str
+
+
+class _Window(Protocol):
+    element_info: _ElementInfo
+
+    def class_name(self) -> str: ...
+
+    def descendants(self) -> list[_Window]: ...
+
+    def has_focus(self) -> bool: ...
+
+    def is_visible(self) -> bool: ...
+
+    def rectangle(self) -> _Rectangle: ...
+
+
+class _Application(Protocol):
+    def connect(self, *, path: str, timeout: float) -> None: ...
+
+    def windows(self) -> list[_Window]: ...
+
+
+class _ApplicationFactory(Protocol):
+    def __call__(self, *, backend: str) -> _Application: ...
+
+
+class _Size(Protocol):
+    width: int
+    height: int
+
+
+class _Screenshot(Protocol):
+    rgb: bytes
+    size: _Size
+
+
+class _Screen(Protocol):
+    def __enter__(self) -> _Screen: ...
+
+    def __exit__(
+        self,
+        exception_type: type[BaseException] | None,
+        exception: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool | None: ...
+
+    def grab(self, monitor: dict[str, int]) -> _Screenshot: ...
+
+
+class _ScreenFactory(Protocol):
+    def __call__(self) -> _Screen: ...
+
+
+class _PngEncoder(Protocol):
+    def __call__(self, rgb: bytes, size: _Size) -> bytes: ...
+
+
+class WindowsChartCaptureAdapter:
+    """Capture the single active MT5 chart without changing its on-screen state.
+
+    The adapter never maximizes, moves, resizes, zooms, or focuses a window.
+    It captures the chart subwindow's current screen rectangle as displayed.
+    """
+
+    def __init__(
+        self,
+        terminal_path: Path,
+        *,
+        timeout_seconds: float = 5.0,
+        application_factory: _ApplicationFactory | None = None,
+        screen_factory: _ScreenFactory | None = None,
+        png_encoder: _PngEncoder | None = None,
+    ) -> None:
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be finite and positive")
+        self._terminal_path = terminal_path
+        self._timeout_seconds = timeout_seconds
+
+        if (
+            application_factory is None
+            or screen_factory is None
+            or png_encoder is None
+        ):
+            try:
+                from mss import MSS
+                from mss.tools import to_png
+                from pywinauto import Application
+            except ImportError as exc:
+                raise ChartCaptureError(
+                    "Windows chart capture requires the optional desktop dependencies"
+                ) from exc
+
+            if application_factory is None:
+                application_factory = cast(_ApplicationFactory, Application)
+            if screen_factory is None:
+                screen_factory = cast(_ScreenFactory, MSS)
+            if png_encoder is None:
+                png_encoder = cast(_PngEncoder, to_png)
+
+        self._application_factory = application_factory
+        self._screen_factory = screen_factory
+        self._png_encoder = png_encoder
+
+    def capture_chart(self) -> ChartCapture:
+        """Capture the unique visible chart and return its observed identity."""
+        if not self._terminal_path.is_file():
+            raise ChartCaptureError(
+                f"MetaTrader terminal executable does not exist: {self._terminal_path}"
+            )
+
+        try:
+            application = self._application_factory(backend="uia")
+            application.connect(
+                path=str(self._terminal_path),
+                timeout=self._timeout_seconds,
+            )
+            main_window = self._find_main_window(application.windows())
+            chart_window, identity = self._find_active_chart(main_window)
+            rectangle = chart_window.rectangle()
+            viewport = ScreenRect(
+                left=rectangle.left,
+                top=rectangle.top,
+                width=rectangle.right - rectangle.left,
+                height=rectangle.bottom - rectangle.top,
+            )
+
+            with self._screen_factory() as screen:
+                screenshot = screen.grab(
+                    {
+                        "left": viewport.left,
+                        "top": viewport.top,
+                        "width": viewport.width,
+                        "height": viewport.height,
+                    }
+                )
+                if (
+                    screenshot.size.width != viewport.width
+                    or screenshot.size.height != viewport.height
+                ):
+                    raise ChartCaptureError(
+                        "MSS returned image dimensions different from the requested chart region"
+                    )
+                image_png = self._png_encoder(screenshot.rgb, screenshot.size)
+
+            if not image_png.startswith(_PNG_SIGNATURE):
+                raise ChartCaptureError("MSS image encoder did not return valid PNG data")
+
+            return ChartCapture(
+                image_png=image_png,
+                captured_at=datetime.now(UTC),
+                symbol=identity.symbol,
+                timeframe=identity.timeframe,
+                viewport=viewport,
+            )
+        except ChartCaptureError:
+            raise
+        except Exception as exc:
+            raise ChartCaptureError("Unable to capture the active MetaTrader chart") from exc
+
+    @staticmethod
+    def _find_main_window(windows: list[_Window]) -> _Window:
+        matches = [
+            window
+            for window in windows
+            if window.class_name() == _MAIN_WINDOW_CLASS and window.is_visible()
+        ]
+        if len(matches) != 1:
+            raise ChartCaptureError(
+                f"Expected exactly one visible MetaTrader main window; found {len(matches)}"
+            )
+        return matches[0]
+
+    @classmethod
+    def _find_active_chart(cls, main_window: _Window) -> tuple[_Window, _ChartIdentity]:
+        matches: list[tuple[_Window, _ChartIdentity]] = []
+        for control in main_window.descendants():
+            if control.element_info.control_type != "Window" or not control.is_visible():
+                continue
+            try:
+                identity = cls._parse_chart_identity(control.element_info.name)
+            except ChartCaptureError:
+                continue
+            matches.append((control, identity))
+
+        if not matches:
+            raise ChartCaptureError("No visible chart window with a readable identity was found")
+        if len(matches) == 1:
+            return matches[0]
+
+        focused = [match for match in matches if match[0].has_focus()]
+        if len(focused) != 1:
+            raise ChartCaptureError(
+                f"Chart identity is ambiguous; found {len(matches)} visible charts"
+            )
+        return focused[0]
+
+    @staticmethod
+    def _parse_chart_identity(title: str) -> _ChartIdentity:
+        normalized = title.strip()
+        if normalized.startswith("[") and normalized.endswith("]"):
+            normalized = normalized[1:-1].strip()
+        if "," not in normalized:
+            raise ChartCaptureError("Chart title does not contain symbol and timeframe")
+        symbol, timeframe = normalized.rsplit(",", maxsplit=1)
+        symbol = symbol.strip()
+        timeframe = timeframe.strip()
+        if not symbol or not timeframe:
+            raise ChartCaptureError("Chart title contains an empty symbol or timeframe")
+        return _ChartIdentity(symbol=symbol, timeframe=timeframe)
