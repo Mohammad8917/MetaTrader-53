@@ -13,7 +13,7 @@ This document defines the executable local equivalents of the required CI gates.
 ## Desktop interaction toolchain
 
 - `pywinauto` owns Windows window/control discovery and all mouse/keyboard input.
-- `mss` owns local screen capture of the active chart region.
+- `mss` owns local screen capture and PNG encoding of the single-chart Workspace region; the Workspace is not guaranteed to be the plot-only region.
 - `numpy` provides the in-memory byte-buffer view passed to OpenCV; it is not a market-calculation dependency.
 - `opencv-python-headless` validates PNG structure/decoded dimensions and owns local image preprocessing and geometric/visual checks.
 - Do not add PyAutoGUI as a second mouse/keyboard owner or add remote market-data clients.

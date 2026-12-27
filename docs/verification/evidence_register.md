@@ -2,7 +2,23 @@
 
 Record each verification item with a stable identifier, requirement reference, exact commit SHA, environment, command or procedure, result, artifact location, reviewer, and date. Statuses distinguish not assessed, passed, failed, blocked, and not applicable. Missing evidence is not a pass.
 
-## Latest verified source and causal fractal pivot detector
+## Current Windows chart-capture candidate (PR #4; not merged)
+
+- Exact source commit tested: `f055a986dcbbd8e3715151e44c1e864b6fbf5577` on `upgrade/windows-chart-capture-mainline`.
+- Pull request [#4](https://github.com/Mohammad8917/MetaTrader-53/pull/4) remains open and unmerged. The main branch remains at `7b0b51a48e8ff3679e17dffe80da89b80e9808d4`; no candidate code has been integrated into main.
+- Windows CI run [52184835834](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835834) succeeded on the exact source commit. All four jobs passed: Windows CPython 3.13, 3.14, 3.15, and security/build validation.
+- Exact interpreters: CPython 3.13.17, 3.14.11, and 3.15.3 on Windows.
+- Each Python matrix leg passed Ruff format/lint, strict mypy, import-linter, and all 220 tests. Each leg reported 749 executable statements and 298 branches, zero misses, 100.00% statement and branch coverage.
+- Security/build validation passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, and distribution build succeeded.
+- CodeQL run [52184835822](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835822) was still in progress when this evidence entry was written; it is not recorded as passed.
+- The adapter now fails closed on multiple visible chart identities; it connects only to an already-running terminal and does not launch, maximize, restore, or focus it. It requires Per-Monitor V2 DPI awareness and a Workspace rectangle contained in one physical monitor.
+- Capture identity and Workspace geometry are revalidated after MSS capture. PNG validation checks IHDR, chunk ordering/CRC, contiguous IDAT, IEND, OpenCV decode, decoded dimensions, and three-channel shape. A test exercises the actual pinned `mss.tools.to_png` output. NumPy is directly pinned because the adapter uses `numpy.frombuffer` as the in-memory OpenCV buffer bridge.
+- A conservative Win32 Z-order probe checks topmost and non-topmost bands, visible windows, DWM cloaking and extended-frame bounds (with `GetWindowRect` fallback). UIA child Window/Dialog/Menu/ToolTip overlays overlapping the Workspace are rejected before and after capture. These checks use bounding rectangles and do not prove pixel-perfect absence of every transient or transparent overlay.
+- The port now carries `ChartCapture.capture_scope="workspace"`. Its `viewport` describes the captured Workspace rectangle, not the plot-area rectangle. Plot-area detection, OCR/axis reading, chart calibration, and real MT5 acceptance remain outstanding.
+- All Windows UIA, Win32 Z-order, and capture orchestration tests use controlled fakes. The MSS encoder fixture and OpenCV decoder run for real, but no real MT5 screenshot or live interaction acceptance has been performed.
+- One non-failing upstream `SyntaxWarning` remains in `pywinauto.keyboard.py` for invalid escape sequence `\\;`; it is not suppressed.
+
+## Previously verified source and causal fractal pivot detector
 
 - Exact tested source commit: `f991c790737b343b944a9de033dd9c2f4339350f`.
 - Windows CI run [52118006209](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52118006209): success on the exact commit; all four jobs passed (Windows CPython 3.13, 3.14, 3.15, and security/build validation).
@@ -53,8 +69,8 @@ Record each verification item with a stable identifier, requirement reference, e
 - The mapper preserves exact symbol names and base/profit/margin currency distinctions. It never infers quote currency from profit currency or symbol text.
 - The mapper filters account metadata to company/server/currency and does not copy login identifiers, passwords, or balances into the domain snapshot.
 - The read-only terminal observation port and bounded chart-interaction port are defined. Port tests assert that neither exposes order/position/account mutation.
-- No concrete adapter has yet been validated against a real running MetaTrader 5 terminal. Actual terminal process discovery, broker/server extraction, account currency extraction, complete symbol enumeration, and instrument specification extraction remain unproven on a live terminal.
-- No real MT5 mouse/keyboard drawing sequence or post-draw pixel/anchor acceptance test has been run. The selected GUI/image packages have been installed and import-tested, not yet proven against a real terminal build, theme, monitor, or DPI settings.
+- No concrete adapter has yet been validated against a real running MetaTrader 5 terminal. The current Windows capture candidate has deterministic fake-based tests for process/window selection, chart identity, Z-order, UIA child overlays, and image validation, plus an actual MSS PNG-encoder fixture; actual terminal process discovery, broker/server extraction, account currency extraction, complete symbol enumeration, instrument specification extraction, and live screenshot correspondence remain unproven.
+- No real MT5 screenshot, mouse/keyboard drawing sequence, or post-draw pixel/anchor acceptance test has been run. The selected GUI/image packages and deterministic adapter paths have been tested, but not against a real terminal build, theme, monitor, or DPI settings.
 - No OCR engine has been selected or benchmarked against representative MT5 screenshots.
 - The multi-timeframe and market-structure documents define required behavior. A causal confirmed-pivot primitive now exists, but the full analysis engine, swing sequencing, BOS/CHoCH, support/resistance scoring, multi-timeframe confluence, entry/stop/target algorithms, and historical replay are not yet implemented or validated.
 - No external market-data API or cloud vision source is part of the selected architecture. Operational observations are restricted to the connected local terminal and its broker feed/visible chart.
