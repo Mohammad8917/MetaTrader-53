@@ -26,11 +26,7 @@ class FakeWindowApi:
         self.topmost = topmost or []
         self.normal = normal or []
         self.bounds = bounds or {}
-        self.visible = (
-            set(self.topmost + self.normal)
-            if visible is None
-            else visible
-        )
+        self.visible = set(self.topmost + self.normal) if visible is None else visible
         self.cloaked = cloaked or set()
         self.valid = set(self.topmost + self.normal) | (extra_valid or set())
 
@@ -333,6 +329,7 @@ def test_ctypes_api_falls_back_when_dwmapi_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user32 = FakeUser32()
+
     def load_library(name: str, **_kwargs: object) -> object:
         if name == "dwmapi":
             raise OSError("DWM unavailable")

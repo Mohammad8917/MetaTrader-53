@@ -303,9 +303,7 @@ class WindowsChartCaptureAdapter:
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
                 if self._has_visible_child_overlay(main_window, chart_window, viewport):
-                    raise ChartCaptureError(
-                        "A visible child popup overlaps the chart workspace"
-                    )
+                    raise ChartCaptureError("A visible child popup overlaps the chart workspace")
                 if not self._occlusion_probe(main_window.handle, viewport):
                     raise ChartCaptureError(
                         "Workspace is occluded or its window z-order cannot be verified"

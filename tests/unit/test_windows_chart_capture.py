@@ -256,9 +256,7 @@ def make_adapter(
             dpi_awareness_probe if dpi_awareness_probe is not None else lambda: True
         ),
         occlusion_probe=(
-            occlusion_probe
-            if occlusion_probe is not None
-            else lambda _handle, _viewport: True
+            occlusion_probe if occlusion_probe is not None else lambda _handle, _viewport: True
         ),
     )
     return adapter, application, capture_screen
