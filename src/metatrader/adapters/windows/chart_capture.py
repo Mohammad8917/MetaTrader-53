@@ -130,8 +130,9 @@ class _PngEncoder(Protocol):
 class WindowsChartCaptureAdapter:
     """Capture the single active MT5 chart, starting MT5 only when it is closed.
 
-    The adapter never maximizes, moves, resizes, zooms, or focuses a window.
-    It captures the chart subwindow's current screen rectangle as displayed.
+    The adapter temporarily maximizes the main window for capture and restores
+    its exact prior placement. It never moves the chart, changes chart scale,
+    or focuses a window.
     """
 
     def __init__(
