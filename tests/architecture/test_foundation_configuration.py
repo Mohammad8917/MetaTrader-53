@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_FILE = ROOT / "pyproject.toml"
+LOCK_FILE = ROOT / "uv.lock"
 SOURCE_ROOT = ROOT / "src" / "metatrader"
 
 
@@ -90,3 +91,10 @@ def test_import_boundaries_have_one_static_enforcement_owner() -> None:
     contracts = tool["contracts"]
     assert len(contracts) == 3
     assert {contract["type"] for contract in contracts} == {"forbidden"}
+
+
+def test_uv_lock_is_committed_and_matches_the_python_floor() -> None:
+    assert LOCK_FILE.is_file()
+    lock = LOCK_FILE.read_text(encoding="utf-8")
+    assert 'requires-python = ">=3.13"' in lock
+    assert "[[package]]" in lock
