@@ -68,11 +68,8 @@ class _Size(Protocol):
     height: int
 
 
-class _Region(Protocol):
-    left: int
-    top: int
-    width: int
-    height: int
+# MSS 10.2.0 accepts a PIL-style (left, top, right, bottom) tuple.
+_Region = tuple[int, int, int, int]
 
 
 class _RegionFactory(Protocol):
@@ -135,7 +132,6 @@ class WindowsChartCaptureAdapter:
         ):
             try:
                 from mss import MSS
-                from mss.models import Region
                 from mss.tools import to_png
                 from pywinauto import Application  # type: ignore[import-untyped]
             except ImportError as exc:
@@ -150,7 +146,15 @@ class WindowsChartCaptureAdapter:
             if png_encoder is None:
                 png_encoder = cast("_PngEncoder", to_png)
             if region_factory is None:
-                region_factory = cast("_RegionFactory", Region)
+                region_factory = cast(
+                    "_RegionFactory",
+                    lambda *, left, top, width, height: (
+                        left,
+                        top,
+                        left + width,
+                        top + height,
+                    ),
+                )
 
         self._application_factory = application_factory
         self._screen_factory = screen_factory
