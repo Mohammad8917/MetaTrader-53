@@ -14,12 +14,15 @@ BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def bar(index: int, high: str, low: str, *, closed: bool = True) -> OHLCBar:
+    high_value = Decimal(high)
+    low_value = Decimal(low)
+    open_close = min(max(Decimal("10"), low_value), high_value)
     return OHLCBar(
         BASE + timedelta(minutes=index),
-        Decimal("10"),
-        Decimal(high),
-        Decimal(low),
-        Decimal("10"),
+        open_close,
+        high_value,
+        low_value,
+        open_close,
         closed,
     )
 
