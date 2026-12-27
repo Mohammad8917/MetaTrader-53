@@ -1,6 +1,7 @@
 # Adapted from QuantConnect Lean PivotPointsHighLow.cs.
 # Copyright 2014 QuantConnect Corporation.
-# Modified for this project: immutable Decimal-based streaming domain values and causal confirmation.
+# Modified for this project: immutable Decimal-based streaming values;
+# confirmation occurs only after the configured right-side bars arrive.
 # Licensed under Apache-2.0; see licenses/Apache-2.0.txt.
 
 from __future__ import annotations
