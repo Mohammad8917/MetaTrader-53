@@ -84,15 +84,32 @@ class FakeWindow:
         return self._rectangle
 
 
+class FakeProcessNotFoundError(Exception):
+    pass
+
+
 class FakeApplication:
     def __init__(self, windows: list[FakeWindow]) -> None:
         self._windows = windows
         self.connected_path: str | None = None
         self.connected_timeout: float | None = None
+        self.connect_error: Exception | None = None
+        self.started_command: str | None = None
+        self.started_timeout: float | None = None
+        self.start_error: Exception | None = None
 
     def connect(self, *, path: str, timeout: float) -> None:
         self.connected_path = path
         self.connected_timeout = timeout
+        if self.connect_error is not None:
+            raise self.connect_error
+
+    def start(self, cmd_line: str, timeout: float) -> FakeApplication:
+        self.started_command = cmd_line
+        self.started_timeout = timeout
+        if self.start_error is not None:
+            raise self.start_error
+        return self
 
     def windows(self) -> list[FakeWindow]:
         return self._windows
@@ -121,6 +138,8 @@ def make_adapter(
     screenshot: FakeScreenshot = FakeScreenshot(b"rgb", FakeSize(604, 361)),
     png: bytes = b"\x89PNG\r\n\x1a\nencoded-image",
     screen: FakeScreen | None = None,
+    connect_error: Exception | None = None,
+    start_error: Exception | None = None,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
     terminal = tmp_path / "terminal64.exe"
     terminal.touch()
@@ -131,6 +150,8 @@ def make_adapter(
         children=[chart],
     )
     application = FakeApplication(main_windows if main_windows is not None else [main])
+    application.connect_error = connect_error
+    application.start_error = start_error
     capture_screen = screen or FakeScreen(screenshot)
 
     def application_factory(*, backend: str) -> FakeApplication:
@@ -154,8 +175,49 @@ def make_adapter(
         screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
         png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
         region_factory=cast("object", region_factory),  # type: ignore[arg-type]
+        process_not_found_error=FakeProcessNotFoundError,
     )
     return adapter, application, capture_screen
+
+
+def test_capture_chart_starts_terminal_when_process_is_not_found(tmp_path: Path) -> None:
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=FakeProcessNotFoundError("terminal is closed"),
+    )
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "XAUUSD."
+    assert application.started_command == str(tmp_path / "terminal64.exe")
+    assert application.started_timeout == 5.0
+
+
+def test_capture_chart_does_not_start_terminal_for_other_connection_errors(
+    tmp_path: Path,
+) -> None:
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=RuntimeError("UI automation unavailable"),
+    )
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+    assert application.started_command is None
+
+
+def test_capture_chart_reports_terminal_start_failure(tmp_path: Path) -> None:
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=FakeProcessNotFoundError("terminal is closed"),
+        start_error=OSError("process creation failed"),
+    )
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+    assert application.started_command == str(tmp_path / "terminal64.exe")
 
 
 def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) -> None:
