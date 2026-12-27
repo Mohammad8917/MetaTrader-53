@@ -63,6 +63,19 @@ def test_chart_capture_records_symbol_timeframe_and_viewport() -> None:
     assert capture.symbol == "EURUSD.a"
     assert capture.timeframe == "M15"
     assert capture.viewport.width == 1200
+    assert capture.capture_scope == "workspace"
+
+
+def test_chart_capture_rejects_unsupported_capture_scope() -> None:
+    with pytest.raises(ValueError, match="capture scope must be workspace"):
+        ChartCapture(
+            image_png=b"png",
+            captured_at=datetime(2026, 12, 27, tzinfo=UTC),
+            symbol="EURUSD",
+            timeframe="H1",
+            viewport=ScreenRect(left=0, top=0, width=100, height=100),
+            capture_scope="plot_area",  # type: ignore[arg-type]
+        )
 
 
 def test_screen_point_accepts_valid_coordinates() -> None:

@@ -369,6 +369,7 @@ def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) ->
     assert application.connected_timeout == 5.0
     assert capture.symbol == "XAUUSD."
     assert capture.timeframe == "Weekly"
+    assert capture.capture_scope == "workspace"
     assert capture.viewport.left == 0
     assert capture.viewport.top == 74
     assert capture.viewport.width == 1366
