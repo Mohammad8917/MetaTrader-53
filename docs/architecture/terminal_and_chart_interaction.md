@@ -1,0 +1,37 @@
+# Terminal discovery and chart interaction architecture
+
+## Ownership
+
+| Component | Sole responsibility | Forbidden responsibility |
+|---|---|---|
+| `domain.market_data` | Broker identity, terminal snapshot values, account currency, exact instrument metadata | GUI, terminal I/O, external API calls |
+| `application.ports.terminal_observation` | Read-only contract for observing the local terminal and its instrument catalog | Credentials, login, orders, account mutation |
+| `adapters.metatrader` | Translate local terminal-reported identity/specification into domain values | Analysis, chart rendering, trade execution |
+| `application.ports.chart_interaction` | Bounded chart capture and chart-only mouse/keyboard contract | Generic desktop macro execution, order entry |
+| `adapters.windows` | Windows window/control operations, local screenshots, image preprocessing | Market interpretation, price/time transform rules |
+| `domain.chart` | Price/time calibration, forward/inverse transforms, viewport validity | Screen capture or mouse input |
+| `domain.analysis` | Causal market-structure and multi-timeframe evidence | Terminal calls, image capture, mouse input |
+| `domain.drawing` | Stable anchors and geometric constraints | UI automation or persistence I/O |
+| `presentation.desktop` | Present evidence and request approved chart actions | Analysis or trade execution |
+
+No additional package is created for OCR, broker discovery, or chart control until an independently testable responsibility and dependency boundary are demonstrated.
+
+## Local-only data path
+
+The application observes the running MetaTrader 5 desktop and its connected broker context. Screenshots are captured locally and processed locally. No web quote API, remote broker directory, cloud OCR/vision service, or external market-data source is permitted. Every observation carries terminal/window identity, symbol, timeframe, broker-server context, and timestamp where available.
+
+The official MetaTrader5 Python package is not imported by the main process because the currently published Windows wheels cover CPython 3.13 and 3.14 but not 3.15. A separately versioned local sidecar may be considered later only if UI inspection cannot reliably obtain a required specification; it must communicate over local IPC, expose read-only methods, and have its own Python compatibility and security tests.
+
+## Human-style UI operation
+
+pywinauto is the sole candidate owner of window/control discovery and mouse/keyboard input. MSS captures the active chart region. OpenCV headless performs local image processing. These adapters do not own chart coordinate math or market-analysis rules. No PyAutoGUI dependency is allowed alongside pywinauto. Candidate dependencies remain uninstalled until the complete Windows Python matrix passes.
+
+The chart interaction port exposes only chart navigation, capture, tool selection, click/drag, and cancellation. It does not expose order placement, modification, cancellation, or generic arbitrary keyboard macros. Every gesture is preceded by focus/identity/calibration checks and followed by screenshot-based visual verification.
+
+## Lifecycle and failure policy
+
+The adapter verifies the foreground terminal process, active chart, exact symbol/timeframe, connection state, and viewport before acting. Any focus loss, terminal reconnect, chart switch, resize, zoom, pan, DPI change, axis change, stale observation, or modal overlay invalidates the relevant state and forces recapture/recalibration. Failure is closed: no guessed broker, symbol, price, time, anchor, or drawing action.
+
+## Compatibility and dependency policy
+
+Domain and application-port packages remain standard-library-only. The main application does not depend on the official MetaTrader5 binary wheel until CPython 3.15 support exists or a separately tested local sidecar is accepted.
