@@ -69,8 +69,16 @@ _WindowPlacement = tuple[
 ]
 
 
+class _WindowPlacementApi(Protocol):
+    def is_window_visible(self, handle: int) -> bool: ...
+
+    def get_window_placement(self, handle: int) -> _WindowPlacement: ...
+
+    def set_window_placement(self, handle: int, placement: _WindowPlacement) -> None: ...
+
+
 @dataclass(frozen=True, slots=True)
-class _WindowPlacementApi:
+class _PyWin32WindowPlacementApi:
     is_window_visible: Callable[[int], bool]
     get_window_placement: Callable[[int], _WindowPlacement]
     set_window_placement: Callable[[int, _WindowPlacement], None]
@@ -150,7 +158,7 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError(
                     "Windows chart capture requires the pywin32 window-placement API"
                 ) from exc
-            window_placement_api = _WindowPlacementApi(
+            window_placement_api = _PyWin32WindowPlacementApi(
                 is_window_visible=lambda handle: bool(win32gui.IsWindowVisible(handle)),
                 get_window_placement=lambda handle: cast(
                     "_WindowPlacement", win32gui.GetWindowPlacement(handle)
