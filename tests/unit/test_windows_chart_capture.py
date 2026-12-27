@@ -176,6 +176,29 @@ def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) ->
     assert screen.region == FakeRegion(12, 76, 604, 361)
 
 
+def test_capture_chart_includes_full_chart_window_height_for_indicator_panes(
+    tmp_path: Path,
+) -> None:
+    chart = FakeWindow(
+        name="XAUUSD.,Weekly",
+        rectangle=FakeRectangle(12, 76, 616, 520),
+    )
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart],
+    )
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        main_windows=[main],
+        screenshot=FakeScreenshot(b"rgb", FakeSize(604, 444)),
+    )
+
+    capture = adapter.capture_chart()
+
+    assert capture.viewport == ScreenRect(left=12, top=76, width=604, height=444)
+    assert screen.region == FakeRegion(left=12, top=76, width=604, height=444)
+
+
 def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
     hidden_chart = FakeWindow(name="EURUSD,H1", visible=False)
     non_window = FakeWindow(name="EURUSD,H1", control_type="Pane")
