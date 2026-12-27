@@ -62,6 +62,13 @@ Record each verification item with a stable identifier, requirement reference, e
 - CodeQL run [52109060246](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060246): success on commit `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
 - CodeQL run [52110209448](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52110209448): success on the current documentation-synchronized commit `c6e1862a94c1c6539f4e38a516ed3b73715a2ac6`.
 
+## Prior user-run MT5 identification diagnostic (2026-12-27; limited evidence)
+
+- The reported monitor was 1366×768 (Generic PnP Monitor, primary); DPI awareness was not reported.
+- The Win32 tree showed a visible AfxFrameOrView140su window, HWND 788204, rectangle (28,143,892,461); a hidden Edit control, HWND 722588, appeared repeatedly at depths 1/2 with empty text and rectangle (80,167,175,187).
+- The diagnostic saved a full-display PNG at 1366×768 and reported completion; it did not provide a verified MT5 chart title, UIA AutomationId/ClassName tree, Workspace pane rectangle, plot-area rectangle, or image-to-symbol/timeframe correspondence.
+- No UI interaction was performed. This diagnostic is not evidence that the current chart selector is stable or that the screenshot belongs to the selected chart. The visible MFC class name alone must not be used as a replacement selector.
+
 ## Product verification boundary
 
 - Terminal/broker/instrument domain models and a pure metadata mapper have deterministic unit tests. The mapper translates already-extracted mapping data; it does not call the MetaTrader5 package, inspect processes, or connect to a terminal.
