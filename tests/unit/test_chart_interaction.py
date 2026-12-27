@@ -83,7 +83,19 @@ def test_chart_capture_rejects_missing_symbol_or_timeframe(symbol: str, timefram
         )
 
 
-@pytest.mark.parametrize(("x", "y"), [(1.5, 0), (0, 2.5), (True, 0), (0, False), ("1", 0)])
+@pytest.mark.parametrize(
+    ("x", "y"),
+    [
+        (1.5, 0),
+        (0, 2.5),
+        (True, 0),
+        (0, False),
+        ("1", 0),
+        (0, "2"),
+        (None, 0),
+        (0, None),
+    ],
+)
 def test_screen_point_rejects_non_integer_coordinates(x: object, y: object) -> None:
     with pytest.raises(TypeError, match="must be an integer"):
         ScreenPoint(x=x, y=y)  # type: ignore[arg-type]
@@ -93,9 +105,21 @@ def test_screen_point_rejects_non_integer_coordinates(x: object, y: object) -> N
     ("field", "value"),
     [
         ("left", 1.5),
+        ("left", True),
+        ("left", "1"),
+        ("left", None),
+        ("top", 1.5),
         ("top", True),
+        ("top", "1"),
+        ("top", None),
+        ("width", 1.5),
+        ("width", True),
         ("width", "100"),
-        ("height", 2.5),
+        ("width", None),
+        ("height", 1.5),
+        ("height", True),
+        ("height", "100"),
+        ("height", None),
     ],
 )
 def test_screen_rectangle_rejects_non_integer_fields(field: str, value: object) -> None:
