@@ -22,6 +22,9 @@ This document defines the executable local equivalents of the required CI gates.
 - The capture validator checks PNG signature, IHDR format/dimensions, chunk ordering and CRCs, contiguous IDAT data, IEND termination, OpenCV decode success, decoded dimensions, and three-channel RGB shape.
 - A deterministic test exercises the actual pinned `mss.tools.to_png` encoder output through the same validator; corrupted CRC, truncated chunks, malformed IHDR/IEND, invalid IDAT, and wrong decoded shapes must fail closed.
 - Before and after MSS capture, the Windows adapter checks topmost/non-topmost Z-order bands and UIA child popup controls. Any overlapping visible window or unverifiable Z-order rejects the capture. These bounding-rectangle checks are conservative and still require live MT5 acceptance.
+- A process-local non-blocking lock serializes capture transactions across adapter instances; concurrent requests fail closed. The main window's visible/non-minimized state is rechecked immediately before and after MSS, and `captured_at` is recorded immediately after MSS returns.
+- This lock does not cancel a synchronous UIA/COM call that hangs. Hard per-call deadlines, cancellation, STA-thread ownership, and hung-call recovery remain separate reliability gates.
+- The current chart selector is title-based. A stable AutomationId/ClassName selector has not been verified against a live MT5 UI tree; keep chart identity marked provisional until that evidence exists.
 - `ChartCapture.capture_scope` is `workspace`; its `viewport` is not a plot-area calibration rectangle. Plot-area detection is a separate, currently unimplemented capability.
 
 ## Quality commands
