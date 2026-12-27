@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   windows-tests:
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: add local chart automation foundations')
     name: Windows / Python ${{ matrix.python-version }}
     runs-on: windows-latest
     strategy:
@@ -46,7 +45,7 @@ jobs:
       - name: Verify committed lock consistency
         run: uv lock --check
       - name: Install locked environment
-        run: uv sync --locked --python "${{ matrix.python-version }}" --extra desktop --group dev
+        run: uv sync --locked --python "${{ matrix.python-version }}" --group dev
       - name: Verify formatting
         run: uv run --locked --python "${{ matrix.python-version }}" ruff format --check .
       - name: Lint
