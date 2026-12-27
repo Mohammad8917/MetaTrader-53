@@ -64,13 +64,9 @@ def _optional_decimal(data: Mapping[str, object], key: str) -> Decimal | None:
             f"Optional terminal field {key!r} is not a valid decimal"
         ) from None
     if not normalized.is_finite():
-        raise TerminalMetadataMappingError(
-            f"Optional terminal field {key!r} must be finite"
-        )
+        raise TerminalMetadataMappingError(f"Optional terminal field {key!r} must be finite")
     if normalized < 0:
-        raise TerminalMetadataMappingError(
-            f"Optional terminal field {key!r} cannot be negative"
-        )
+        raise TerminalMetadataMappingError(f"Optional terminal field {key!r} cannot be negative")
     return normalized if normalized > 0 else None
 
 
@@ -124,9 +120,7 @@ def map_terminal_snapshot(
                 broker = BrokerIdentity(company=company, server=server)
             account_currency = _optional_text(account_info, "currency")
         if symbols is None:
-            raise TerminalMetadataMappingError(
-                "Connected terminal symbol catalogue is unavailable"
-            )
+            raise TerminalMetadataMappingError("Connected terminal symbol catalogue is unavailable")
         instruments = tuple(_map_instrument(symbol) for symbol in symbols)
 
     context = TerminalContext(
