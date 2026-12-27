@@ -49,8 +49,8 @@ The official Python API documents `terminal_info()`, `account_info()`, `symbols_
 
 | ID | Required capability | Status | Required proof before acceptance |
 |---|---|---|---|
-| CHART-001 | Discover and verify the MT5 foreground process/window and active chart identity | NOT IMPLEMENTED | Real Windows UIA/Win32 inspection; distinguish terminal window from dialogs and other charts |
-| CHART-002 | Capture the exact chart viewport with symbol/timeframe/window provenance | PORT ONLY | Real MT5 screenshot capture; verify viewport bounds, monitor, DPI, occlusion, and identity |
+| CHART-001 | Discover and verify the MT5 process/window and visible chart identity | IMPLEMENTED / NOT LIVE-VERIFIED | Adapter now uses executable-scoped UIA discovery, unique visible main-window selection, chart-title parsing, and fail-closed ambiguity handling. The user's live diagnostic confirmed the current terminal's UIA chart identity and stable bounds; run the committed adapter against MT5 before marking PROVEN. Foreground/occlusion verification remains open |
+| CHART-002 | Capture the chart subwindow's current rectangle with symbol/timeframe provenance | IMPLEMENTED / NOT LIVE-VERIFIED | Adapter uses `mss.MSS`, checks returned pixel dimensions against the requested rectangle, and validates PNG signature. A manual MSS probe on the user's MT5 window returned 604×361; execute the committed adapter against the live terminal and verify the resulting image before marking PROVEN. DPI/negative-monitor coordinates and visual occlusion remain explicit limitations |
 | CHART-003 | Reliably read visible symbol, timeframe, price/time axis labels | DEFERRED OCR | Benchmark candidate OCR engines on representative MT5 themes, fonts, zooms, languages, and DPI; report per-field error rates |
 | CHART-004 | Verify focus, tool activation, click/drag, cancellation and safe failure | PORT ONLY | End-to-end Windows interaction tests; force focus loss, modal dialogs, stale chart, reconnect, and wrong tool conditions |
 | CHART-005 | Recover from zoom, pan, resize, DPI, symbol, timeframe, and scale changes | NOT IMPLEMENTED | Invalidation tests prove old calibration cannot be reused |
