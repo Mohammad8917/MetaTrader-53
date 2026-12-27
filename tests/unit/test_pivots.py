@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from metatrader.domain.analysis.pivots import ConfirmedPivotDetector, OHLCBar
+from metatrader.domain.analysis.pivots import (\n    ConfirmedPivotDetector,\n    OHLCBar,\n)
 
 
 BASE = datetime(2026, 1, 1, tzinfo=UTC)

@@ -45,7 +45,7 @@ class ConfirmedPivot:
 class ConfirmedPivotDetector:
     """Causal symmetric-window pivots; a candidate is emitted after right bars arrive."""
 
-    __slots__ = ("_radius", "_strict", "_window", "_bars_seen", "_last_timestamp")
+    __slots__ = ("_bars_seen", "_last_timestamp", "_radius", "_strict", "_window")
 
     def __init__(self, surrounding_bars: int, *, strict: bool = True) -> None:
         if (
