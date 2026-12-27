@@ -16,7 +16,7 @@ def bar(index: int, high: str, low: str) -> OHLCBar:
 
 def test_pivot_is_not_emitted_until_right_side_bars_arrive() -> None:
     detector = ConfirmedPivotDetector(2)
-    bars = [bar(0, "11", "9"), bar(1, "12", "8"), bar(2, "20", "7"),
+    bars = [bar(0, "11", "9"), bar(1, "12", "8"), bar(2, "20", "10"),
             bar(3, "13", "8")]
     assert all(detector.update(item) == () for item in bars)
     result = detector.update(bar(4, "12", "9"))
@@ -30,7 +30,7 @@ def test_pivot_is_not_emitted_until_right_side_bars_arrive() -> None:
 def test_low_pivot_and_both_pivots() -> None:
     detector = ConfirmedPivotDetector(1)
     detector.update(bar(0, "12", "9"))
-    detector.update(bar(1, "13", "2"))
+    detector.update(bar(1, "12", "2"))
     low = detector.update(bar(2, "11", "8"))
     assert [item.kind for item in low] == ["low"]
     detector.reset()
