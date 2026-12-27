@@ -25,3 +25,11 @@ No source code from these projects is vendored into this repository. They are co
 The OpenCV wheel contains third-party components, including FFmpeg under LGPLv2.1; the package's `LICENSE-3RD-PARTY.txt` and wheel metadata remain authoritative. Distribution packaging must preserve dependency license notices. The pywinauto BSD-3-Clause and MSS MIT license texts are supplied by their installed distributions.
 
 The optional dependency set must pass Windows CI installation/import checks on CPython 3.13, 3.14, and 3.15. A successful import does not prove correct interaction with every broker terminal theme, display scaling mode, or MT5 build. The application-specific UI acceptance suite remains required.
+
+## Adapted analytical algorithm
+
+The streaming symmetric-window pivot confirmation in `src/metatrader/domain/analysis/pivots.py` is adapted from the pivot-window comparison algorithm in QuantConnect Lean's `Indicators/PivotPointsHighLow.cs`, reviewed at commit `b8e3449b351389bdec58cd12b4c8995c02cef98e`.
+
+Copyright 2014 QuantConnect Corporation.
+
+The referenced source file is licensed under the Apache License, Version 2.0. License text: https://www.apache.org/licenses/LICENSE-2.0. This adaptation is not a verbatim port: it uses immutable Python domain values, Decimal prices, timezone-aware timestamps, a bounded streaming window, explicit pivot and confirmation indices, and strict monotonic-time validation. A pivot is emitted only after the configured right-side bars arrive. No trading execution, broker connectivity, or strategy code is included.
