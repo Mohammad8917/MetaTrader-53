@@ -584,9 +584,7 @@ def test_capture_chart_rejects_missing_workspace(tmp_path: Path) -> None:
 def test_capture_chart_rejects_ambiguous_workspaces(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(tmp_path)
     main = application.windows()[0]
-    main._children.append(
-        FakeWindow(name="Workspace", control_type="Pane")
-    )
+    main._children.append(FakeWindow(name="Workspace", control_type="Pane"))
 
     with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader chart workspace"):
         adapter.capture_chart()
