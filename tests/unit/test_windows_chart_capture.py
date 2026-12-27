@@ -209,6 +209,7 @@ def test_capture_chart_does_not_start_terminal_when_process_is_missing(tmp_path:
         adapter.capture_chart()
     assert application.started_command is None
 
+
 def test_capture_chart_waits_for_main_window_after_connect(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(tmp_path)
     expected_windows = application.windows()
@@ -216,6 +217,7 @@ def test_capture_chart_waits_for_main_window_after_connect(tmp_path: Path) -> No
     capture = adapter.capture_chart()
     assert capture.symbol == "XAUUSD."
     assert application.started_command is None
+
 
 def test_capture_chart_times_out_when_main_window_never_appears(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -236,6 +238,7 @@ def test_capture_chart_times_out_when_main_window_never_appears(
         adapter.capture_chart()
     assert application.started_command is None
 
+
 def test_capture_chart_fails_closed_for_connection_errors_without_launch(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(
         tmp_path,
@@ -244,6 +247,7 @@ def test_capture_chart_fails_closed_for_connection_errors_without_launch(tmp_pat
     with pytest.raises(ChartCaptureError, match="Unable to capture"):
         adapter.capture_chart()
     assert application.started_command is None
+
 
 def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) -> None:
     adapter, application, screen = make_adapter(tmp_path)
@@ -481,6 +485,7 @@ def test_capture_chart_rejects_minimized_main_window(tmp_path: Path) -> None:
     with pytest.raises(ChartCaptureError, match="main window is minimized"):
         adapter.capture_chart()
 
+
 def test_capture_chart_rejects_hidden_main_window(tmp_path: Path) -> None:
     hidden_main = FakeWindow(
         window_class="MetaQuotes::MetaTrader::5.00",
@@ -531,7 +536,6 @@ def test_capture_chart_rejects_ambiguous_workspaces(tmp_path: Path) -> None:
         adapter.capture_chart()
 
 
-@pytest.mark.parametrize("missing_factory", ["application", "screen", "encoder", "region"])
 @pytest.mark.parametrize("missing_factory", ["application", "screen", "encoder", "region"])
 def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_factory: str) -> None:
     base, _, _ = make_adapter(tmp_path)
