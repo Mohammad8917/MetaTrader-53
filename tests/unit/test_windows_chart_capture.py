@@ -419,22 +419,27 @@ def test_capture_chart_uses_the_unique_focused_chart_when_multiple_exist(
 
 
 @pytest.mark.parametrize(
-    "main_windows",
+    ("main_windows", "expected_message"),
     [
-        [],
-        [FakeWindow()],
-        [
-            FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
-            FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
-        ],
+        ([], "Timed out waiting for the visible MetaTrader main window"),
+        ([FakeWindow()], "Timed out waiting for the visible MetaTrader main window"),
+        (
+            [
+                FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
+                FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
+            ],
+            "exactly one visible MetaTrader main window",
+        ),
     ],
 )
 def test_capture_chart_rejects_missing_or_ambiguous_main_window(
-    tmp_path: Path, main_windows: list[FakeWindow]
+    tmp_path: Path, main_windows: list[FakeWindow], expected_message: str
 ) -> None:
-    adapter, _, _ = make_adapter(tmp_path, main_windows=main_windows)
+    adapter, _, _ = make_adapter(
+        tmp_path, main_windows=main_windows, timeout_seconds=0.01
+    )
 
-    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader main window"):
+    with pytest.raises(ChartCaptureError, match=expected_message):
         adapter.capture_chart()
 
 
@@ -581,9 +586,14 @@ def test_capture_chart_rejects_hidden_main_window(tmp_path: Path) -> None:
         window_class="MetaQuotes::MetaTrader::5.00",
         visible=False,
     )
-    adapter, _, _ = make_adapter(tmp_path, main_windows=[hidden_main])
+    adapter, _, _ = make_adapter(
+        tmp_path, main_windows=[hidden_main], timeout_seconds=0.01
+    )
 
-    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader main window"):
+    with pytest.raises(
+        ChartCaptureError,
+        match="Timed out waiting for the visible MetaTrader main window",
+    ):
         adapter.capture_chart()
 
 
