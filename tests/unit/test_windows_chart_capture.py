@@ -207,10 +207,17 @@ def test_capture_chart_uses_the_unique_focused_chart_when_multiple_exist(
     assert capture.timeframe == "D1"
 
 
-@pytest.mark.parametrize("main_windows", [[], [FakeWindow()], [
-    FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
-    FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
-]])
+@pytest.mark.parametrize(
+    "main_windows",
+    [
+        [],
+        [FakeWindow()],
+        [
+            FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
+            FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
+        ],
+    ],
+)
 def test_capture_chart_rejects_missing_or_ambiguous_main_window(
     tmp_path: Path, main_windows: list[FakeWindow]
 ) -> None:
