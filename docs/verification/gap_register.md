@@ -6,9 +6,9 @@ This register separates verified foundation behavior from product capabilities t
 
 - Candidate source commit: `f055a986dcbbd8e3715151e44c1e864b6fbf5577` on `upgrade/windows-chart-capture-mainline`; PR [#4](https://github.com/Mohammad8917/MetaTrader-53/pull/4) remains open and unmerged.
 - Main branch baseline remains `7b0b51a48e8ff3679e17dffe80da89b80e9808d4`; none of these candidate changes are on `main`.
-- Windows CI: [run 52184835834](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835834), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
+- Latest full Windows CI: [run 52185227199](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52185227199), successful on documentation-only candidate head `05a24ebcc65895eb84e1c84f52723fd0474360a9`, on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
 - Candidate test result: 220 passed on each Python version; 100.00% statement and branch coverage (749 statements, 298 branches, zero misses).
-- CodeQL run [52184835822](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835822) succeeded on the exact candidate source commit. The current PR head is a documentation-only descendant; its CI run 52185099176 and CodeQL run 52185099226 are still in progress.
+- CodeQL [run 52185227254](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52185227254) succeeded on that same exact head. The evidence-register refresh in this commit is documentation-only; source code remains the exact tested source commit `f055a986dcbbd8e3715151e44c1e864b6fbf5577`.
 - `PROVEN` means the exact stated test or workflow passed at the cited commit.
 - `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
 - `NOT IMPLEMENTED` means product code is absent.
@@ -21,10 +21,10 @@ The 100% coverage result applies only to the exact candidate source and determin
 
 | ID | Area | Status | Evidence |
 |---|---|---|---|
-| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN for candidate commit | CI run 52184835834; all three matrix legs passed |
-| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN for candidate commit | CI run 52184835834; each matrix leg passed |
-| INF-003 | Statement and branch coverage for candidate source | PROVEN | CI run 52184835834; 100.00%, 749 statements and 298 branches per matrix leg |
-| INF-004 | pip-audit, Bandit, distribution build | PROVEN for candidate commit | CI run 52184835834; security/build job passed |
+| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN for candidate commit | CI run 52185227199; all three matrix legs passed |
+| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN for candidate commit | CI run 52185227199; each matrix leg passed |
+| INF-003 | Statement and branch coverage for candidate source | PROVEN | CI run 52185227199; 100.00%, 749 statements and 298 branches per matrix leg |
+| INF-004 | pip-audit, Bandit, distribution build | PROVEN for candidate commit | CI run 52185227199; security/build job passed |
 | DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connection state is tri-state; disconnected/unknown cannot claim account data or instruments; precision can remain unknown |
 | MAP-001 | Pure mapping of already-extracted MT5 metadata into domain models | PROVEN with deterministic fixtures only | `metadata_mapper.py`, 100% coverage, tests for exact symbol identity, currencies, precision, missing data and sensitive-field exclusion |
 | PORT-001 | Terminal observation port has only read methods | PROVEN at contract level | `tests/unit/test_terminal_observation.py` |
