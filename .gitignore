@@ -3,10 +3,12 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.venv/
-dist/
-build/
 .coverage
 htmlcov/
+build/
+dist/
+*.egg-info/
+.venv/
 .env
-*.log
+.env.*
+!.env.example

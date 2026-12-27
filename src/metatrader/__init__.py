@@ -1,1 +1,1 @@
-"""metatrader package namespace; implementation intentionally deferred."""
+"""Top-level package for the MetaTrader-53 desktop application."""

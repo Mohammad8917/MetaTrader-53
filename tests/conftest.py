@@ -1,1 +1,0 @@
-"""Shared pytest configuration placeholder; no fixtures or plugins are activated."""

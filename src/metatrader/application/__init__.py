@@ -1,1 +1,1 @@
-"""application package namespace; implementation intentionally deferred."""
+"""Use-case orchestration over domain concepts and owned contracts."""

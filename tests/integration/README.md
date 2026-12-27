@@ -1,3 +1,3 @@
-# README
+# Integration tests
 
-Status: scaffold only. Define one canonical responsibility, scope, non-goals, interfaces, dependencies, and evidence requirements here before implementation. This file's existence is not proof of implementation or approval.
+Verify real interactions between owned components and adapters. Mock-only tests are not evidence of a real external integration.

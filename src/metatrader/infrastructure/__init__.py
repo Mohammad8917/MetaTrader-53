@@ -1,1 +1,0 @@
-"""infrastructure package namespace; implementation intentionally deferred."""

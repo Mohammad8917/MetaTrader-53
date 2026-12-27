@@ -1,1 +1,0 @@
-"""process package namespace; implementation intentionally deferred."""

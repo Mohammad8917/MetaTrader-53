@@ -1,1 +1,1 @@
-"""presentation package namespace; implementation intentionally deferred."""
+"""User-interface presentation; no authoritative domain or analysis rules."""

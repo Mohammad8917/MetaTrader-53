@@ -1,3 +1,3 @@
-# README
+# Test fixtures
 
-Status: scaffold only. Define one canonical responsibility, scope, non-goals, interfaces, dependencies, and evidence requirements here before implementation. This file's existence is not proof of implementation or approval.
+Store minimal, deterministic, non-sensitive test data. Every fixture has a documented purpose, provenance, and owner; never store credentials or production user data.

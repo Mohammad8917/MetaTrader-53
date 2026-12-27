@@ -1,0 +1,24 @@
+name: Feature proposal
+description: Propose a requirement for review before implementation.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem and intended outcome
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints, risks, and non-goals
+    validations:
+      required: true
+  - type: textarea
+    id: ownership
+    attributes:
+      label: Existing owner and overlap check
+      description: Identify the canonical owner or explain why a new one is required.
+    validations:
+      required: true

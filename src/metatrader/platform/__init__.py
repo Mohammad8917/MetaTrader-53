@@ -1,1 +1,0 @@
-"""platform package namespace; implementation intentionally deferred."""

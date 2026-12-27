@@ -1,3 +1,3 @@
-# README
+# Tests
 
-Status: scaffold only. Define one canonical responsibility, scope, non-goals, interfaces, dependencies, and evidence requirements here before implementation. This file's existence is not proof of implementation or approval.
+Tests are organized by verification boundary. Test modules use `test_*.py`; names describe observable behavior, not implementation details. Each test identifies the requirement or contract it verifies.

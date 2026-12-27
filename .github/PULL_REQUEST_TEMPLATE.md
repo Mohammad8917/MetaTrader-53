@@ -1,9 +1,11 @@
-## Scope
+## Change intent
 
-## Requirements and ownership
+## Canonical requirement and owner
+
+## Scope and non-goals
+
+## Overlap and dependency review
 
 ## Verification evidence
 
-## Dependency and security impact
-
-## Feature preservation
+## Risks, migration, and rollback

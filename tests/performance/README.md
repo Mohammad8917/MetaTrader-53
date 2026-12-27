@@ -1,3 +1,3 @@
-# README
+# Performance tests
 
-Status: scaffold only. Define one canonical responsibility, scope, non-goals, interfaces, dependencies, and evidence requirements here before implementation. This file's existence is not proof of implementation or approval.
+Verify measured performance budgets and scaling behavior using reproducible workloads and recorded environments.

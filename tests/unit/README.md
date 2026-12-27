@@ -1,3 +1,3 @@
-# README
+# Unit tests
 
-Status: scaffold only. Define one canonical responsibility, scope, non-goals, interfaces, dependencies, and evidence requirements here before implementation. This file's existence is not proof of implementation or approval.
+Verify one cohesive domain or application unit in isolation. Keep external I/O outside unit tests.

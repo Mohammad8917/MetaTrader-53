@@ -1,1 +1,0 @@
-"""contracts package namespace; implementation intentionally deferred."""

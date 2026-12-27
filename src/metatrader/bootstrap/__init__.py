@@ -1,1 +1,1 @@
-"""bootstrap package namespace; implementation intentionally deferred."""
+"""Composition root for explicit construction and lifecycle wiring."""

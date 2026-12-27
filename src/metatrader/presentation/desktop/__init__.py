@@ -1,1 +1,1 @@
-"""desktop package namespace; implementation intentionally deferred."""
+"""Desktop views, interaction, and rendering."""
