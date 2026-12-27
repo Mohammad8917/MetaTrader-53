@@ -26,10 +26,23 @@ The OpenCV wheel contains third-party components, including FFmpeg under LGPLv2.
 
 The optional dependency set must pass Windows CI installation/import checks on CPython 3.13, 3.14, and 3.15. A successful import does not prove correct interaction with every broker terminal theme, display scaling mode, or MT5 build. The application-specific UI acceptance suite remains required.
 
-## Adapted analytical algorithm
+## Current adapted analytical algorithm
 
-The streaming symmetric-window pivot confirmation in `src/metatrader/domain/analysis/pivots.py` is adapted from the pivot-window comparison algorithm in QuantConnect Lean's `Indicators/PivotPointsHighLow.cs`, reviewed at commit `b8e3449b351389bdec58cd12b4c8995c02cef98e`.
+The causal fractal-pivot confirmation in `src/metatrader/domain/analysis/pivots.py` is adapted from the detection semantics in:
 
-Copyright 2014 QuantConnect Corporation.
+- [ta4j FractalDetectionHelper.java](https://github.com/ta4j/ta4j/blob/f56c651c2c369ca920c844e51321bd7990009ac9/ta4j-core/src/main/java/org/ta4j/core/indicators/FractalDetectionHelper.java)
+- [ta4j RecentFractalSwingHighIndicator.java](https://github.com/ta4j/ta4j/blob/f56c651c2c369ca920c844e51321bd7990009/ta4j-core/src/main/java/org/ta4j/core/indicators/RecentFractalSwingHighIndicator.java)
+- [ta4j FractalDetectionHelperTest.java](https://github.com/ta4j/ta4j/blob/f56c651c2c369ca920c844e51321bd7990009/ta4j-core/src/test/java/org/ta4j/core/indicators/FractalDetectionHelperTest.java)
+- [ta4j RecentFractalSwingHighIndicatorTest.java](https://github.com/ta4j/ta4j/blob/f56c651c2c369ca920c844e51321bd7990009/ta4j-core/src/test/java/org/ta4j/core/indicators/RecentFractalSwingHighIndicatorTest.java)
 
-The referenced source file is licensed under the Apache License, Version 2.0; the complete license text is included at `licenses/Apache-2.0.txt`. This adaptation is not a verbatim port: it uses immutable Python domain values, Decimal prices, timezone-aware timestamps, a bounded streaming window, explicit pivot and confirmation indices, and strict monotonic-time validation. A pivot is emitted only after the configured right-side bars arrive. No trading execution, broker connectivity, or strategy code is included.
+Reviewed upstream commit: `f56c651c2c369ca920c844e51321bd7990009ac9`.
+
+The inspected upstream source files declare `SPDX-License-Identifier: MIT`; the upstream `pom.xml` states that all source code is under MIT, and its README displays an MIT license badge. The GitHub repository API reports `NOASSERTION` and the inspected tree has no root `LICENSE` file. This repository-level metadata inconsistency is explicitly recorded rather than hidden. The file-level SPDX declaration is the basis for this limited adaptation. The upstream `AUTHORS` file is retained as the attribution reference; the applicable MIT text is included at `licenses/MIT-ta4j.txt`.
+
+This is an adaptation, not a verbatim Java port. The Python implementation adds Decimal prices, immutable validated OHLC bars, timezone-aware close timestamps, independent preceding/following windows, bounded streaming state, a deterministic midpoint for permitted equal-price plateaus, explicit pivot and confirmation indices/timestamps, and rejection of provisional bars. It emits only after all required right-side completed bars have arrived. The larger upstream Elliott-wave detector, concurrency/cache framework, and strategy code are not copied.
+
+## Historical analytical adaptation (superseded)
+
+An earlier revision of `src/metatrader/domain/analysis/pivots.py` adapted the symmetric pivot-window comparison from QuantConnect Lean's `Indicators/PivotPointsHighLow.cs`, reviewed at commit `b8e3449b351389bdec58cd12b4c8995c02cef98e`.
+
+Copyright 2014 QuantConnect Corporation. The source was licensed under Apache-2.0; the complete license text remains at `licenses/Apache-2.0.txt`. That implementation has been superseded and is no longer present in the current source tree. Its attribution and license remain recorded because the historical revision is still reachable in Git history. The current pivot implementation is the ta4j-derived adaptation above.
