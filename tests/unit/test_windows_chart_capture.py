@@ -172,7 +172,8 @@ def make_adapter(
     tmp_path: Path,
     *,
     main_windows: list[FakeWindow] | None = None,
-    screenshot: FakeScreenshot = FakeScreenshot(b"rgb", FakeSize(604, 361)),
+    screenshot: FakeScreenshot = FakeScreenshot(b"rgb", FakeSize(1366, 360)),
+    workspace_rectangle: FakeRectangle = FakeRectangle(0, 74, 1366, 434),
     png: bytes = b"\x89PNG\r\n\x1a\nencoded-image",
     screen: FakeScreen | None = None,
     connect_error: Exception | None = None,
@@ -188,6 +189,14 @@ def make_adapter(
         children=[chart],
     )
     selected_main_windows = main_windows if main_windows is not None else [main]
+    for main_window in selected_main_windows:
+        main_window._children.append(
+            FakeWindow(
+                name="Workspace",
+                control_type="Pane",
+                rectangle=workspace_rectangle,
+            )
+        )
     application = FakeApplication(selected_main_windows)
     placement_api = FakeWindowPlacementApi(
         placements={
@@ -295,39 +304,37 @@ def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) ->
     assert application.connected_timeout == 5.0
     assert capture.symbol == "XAUUSD."
     assert capture.timeframe == "Weekly"
-    assert capture.viewport.left == 12
-    assert capture.viewport.top == 76
-    assert capture.viewport.width == 604
-    assert capture.viewport.height == 361
+    assert capture.viewport.left == 0
+    assert capture.viewport.top == 74
+    assert capture.viewport.width == 1366
+    assert capture.viewport.height == 360
     assert capture.image_png.startswith(b"\x89PNG\r\n\x1a\n")
     assert capture.captured_at.tzinfo is not None
-    assert screen.region == FakeRegion(12, 76, 604, 361)
+    assert screen.region == FakeRegion(0, 74, 1366, 360)
 
 
-def test_capture_chart_includes_full_chart_window_height_for_indicator_panes(
+def test_capture_chart_uses_workspace_instead_of_oversized_chart_child(
     tmp_path: Path,
 ) -> None:
     chart = FakeWindow(
         name="XAUUSD.,Weekly",
-        rectangle=FakeRectangle(12, 76, 616, 520),
+        rectangle=FakeRectangle(-10, 41, 1376, 444),
     )
     main = FakeWindow(
         window_class="MetaQuotes::MetaTrader::5.00",
         children=[chart],
     )
-    adapter, _, screen = make_adapter(
-        tmp_path,
-        main_windows=[main],
-        screenshot=FakeScreenshot(b"rgb", FakeSize(604, 444)),
-    )
+    adapter, _, screen = make_adapter(tmp_path, main_windows=[main])
 
     capture = adapter.capture_chart()
 
-    assert capture.viewport.left == 12
-    assert capture.viewport.top == 76
-    assert capture.viewport.width == 604
-    assert capture.viewport.height == 444
-    assert screen.region == FakeRegion(left=12, top=76, width=604, height=444)
+    assert capture.symbol == "XAUUSD."
+    assert capture.timeframe == "Weekly"
+    assert capture.viewport.left == 0
+    assert capture.viewport.top == 74
+    assert capture.viewport.width == 1366
+    assert capture.viewport.height == 360
+    assert screen.region == FakeRegion(left=0, top=74, width=1366, height=360)
 
 
 def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
@@ -535,8 +542,8 @@ def test_capture_chart_rejects_hidden_main_window(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "screenshot",
     [
-        FakeScreenshot(b"rgb", FakeSize(604, 360)),
-        FakeScreenshot(b"rgb", FakeSize(603, 361)),
+        FakeScreenshot(b"rgb", FakeSize(1366, 359)),
+        FakeScreenshot(b"rgb", FakeSize(1365, 360)),
     ],
 )
 def test_capture_chart_rejects_each_dimension_mismatch(
@@ -548,18 +555,40 @@ def test_capture_chart_rejects_each_dimension_mismatch(
         adapter.capture_chart()
 
 
-def test_capture_chart_rejects_negative_screen_origin(tmp_path: Path) -> None:
-    chart = FakeWindow(
-        name="XAUUSD.,Weekly",
-        rectangle=FakeRectangle(-1, 76, 616, 437),
-    )
+def test_capture_chart_rejects_negative_workspace_origin(tmp_path: Path) -> None:
     main = FakeWindow(
         window_class="MetaQuotes::MetaTrader::5.00",
-        children=[chart],
+        children=[FakeWindow(name="XAUUSD.,Weekly")],
     )
-    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+    adapter, _, _ = make_adapter(
+        tmp_path,
+        main_windows=[main],
+        workspace_rectangle=FakeRectangle(-1, 74, 1366, 434),
+    )
 
     with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_missing_workspace(tmp_path: Path) -> None:
+    adapter, application, _ = make_adapter(tmp_path)
+    main = application.windows()[0]
+    main._children = [
+        control for control in main._children if control.element_info.name != "Workspace"
+    ]
+
+    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader chart workspace"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_ambiguous_workspaces(tmp_path: Path) -> None:
+    adapter, application, _ = make_adapter(tmp_path)
+    main = application.windows()[0]
+    main._children.append(
+        FakeWindow(name="Workspace", control_type="Pane")
+    )
+
+    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader chart workspace"):
         adapter.capture_chart()
 
 
