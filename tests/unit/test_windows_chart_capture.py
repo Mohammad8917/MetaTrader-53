@@ -487,3 +487,61 @@ def test_capture_chart_rejects_negative_screen_origin(tmp_path: Path) -> None:
 
     with pytest.raises(ChartCaptureError, match="Unable to capture"):
         adapter.capture_chart()
+
+
+@pytest.mark.parametrize(
+    "missing_factory",
+    ["application", "screen", "encoder", "region"],
+)
+def test_adapter_fills_only_missing_optional_factory(
+    tmp_path: Path, missing_factory: str
+) -> None:
+    base, _, _ = make_adapter(tmp_path)
+    terminal = tmp_path / "terminal64.exe"
+
+    if missing_factory == "application":
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            screen_factory=base._screen_factory,
+            png_encoder=base._png_encoder,
+            region_factory=base._region_factory,
+            process_not_found_error=FakeProcessNotFoundError,
+        )
+    elif missing_factory == "screen":
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            application_factory=base._application_factory,
+            png_encoder=base._png_encoder,
+            region_factory=base._region_factory,
+            process_not_found_error=FakeProcessNotFoundError,
+        )
+    elif missing_factory == "encoder":
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            application_factory=base._application_factory,
+            screen_factory=base._screen_factory,
+            region_factory=base._region_factory,
+            process_not_found_error=FakeProcessNotFoundError,
+        )
+    else:
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            application_factory=base._application_factory,
+            screen_factory=base._screen_factory,
+            png_encoder=base._png_encoder,
+            process_not_found_error=FakeProcessNotFoundError,
+        )
+
+    assert adapter._application_factory is not None
+    assert adapter._screen_factory is not None
+    assert adapter._png_encoder is not None
+    assert adapter._region_factory is not None
+    assert adapter._process_not_found_error is FakeProcessNotFoundError
+    if missing_factory != "application":
+        assert adapter._application_factory is base._application_factory
+    if missing_factory != "screen":
+        assert adapter._screen_factory is base._screen_factory
+    if missing_factory != "encoder":
+        assert adapter._png_encoder is base._png_encoder
+    if missing_factory != "region":
+        assert adapter._region_factory is base._region_factory
