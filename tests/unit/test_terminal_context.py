@@ -149,7 +149,6 @@ def test_terminal_context_does_not_store_account_credentials() -> None:
     )
 
 
-
 class _NoOffsetTimezone(tzinfo):
     def utcoffset(self, dt: datetime | None) -> timedelta | None:
         return None
@@ -178,9 +177,7 @@ def test_empty_currency_normalizes_to_unknown() -> None:
     ("company", "server"),
     [("", "Demo"), ("Broker", "")],
 )
-def test_broker_identity_rejects_missing_company_or_server(
-    company: str, server: str
-) -> None:
+def test_broker_identity_rejects_missing_company_or_server(company: str, server: str) -> None:
     with pytest.raises(ValueError):
         BrokerIdentity(company=company, server=server)
 
@@ -189,9 +186,7 @@ def test_broker_identity_rejects_missing_company_or_server(
     ("product", "version"),
     [("", "5000"), ("MetaTrader 5", "")],
 )
-def test_terminal_context_rejects_missing_product_or_version(
-    product: str, version: str
-) -> None:
+def test_terminal_context_rejects_missing_product_or_version(product: str, version: str) -> None:
     with pytest.raises(ValueError):
         TerminalContext(
             product=product,
