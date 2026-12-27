@@ -127,6 +127,25 @@ class FakeApplication:
         return self._windows
 
 
+
+
+class FakeWin32Function:
+    def __init__(self, result: object) -> None:
+        self.result = result
+        self.argtypes: object = ()
+        self.restype: object = object
+        self.arguments: tuple[object, ...] = ()
+
+    def __call__(self, *arguments: object) -> object:
+        self.arguments = arguments
+        return self.result
+
+
+class FakeUser32:
+    def __init__(self, contexts_equal: bool) -> None:
+        self.GetThreadDpiAwarenessContext = FakeWin32Function(123)
+        self.AreDpiAwarenessContextsEqual = FakeWin32Function(contexts_equal)
+
 class FakeScreen:
     def __init__(
         self,
@@ -134,7 +153,7 @@ class FakeScreen:
         monitors: list[dict[str, int]] | None = None,
     ) -> None:
         self.screenshot = screenshot
-        self.monitors = monitors or [
+        self.monitors = monitors if monitors is not None else [
             {"left": 0, "top": 0, "width": 1920, "height": 1080},
             {"left": 0, "top": 0, "width": 1920, "height": 1080},
         ]
@@ -210,6 +229,39 @@ def make_adapter(
     )
     return adapter, application, capture_screen
 
+
+@pytest.mark.parametrize("contexts_equal", [True, False])
+def test_dpi_probe_compares_the_calling_thread_with_per_monitor_v2(
+    monkeypatch: pytest.MonkeyPatch, contexts_equal: bool
+) -> None:
+    user32 = FakeUser32(contexts_equal)
+    monkeypatch.setattr(
+        chart_capture_module.ctypes,
+        "WinDLL",
+        lambda *_args, **_kwargs: user32,
+    )
+
+    assert chart_capture_module._is_per_monitor_v2_dpi_aware() is contexts_equal
+    assert user32.GetThreadDpiAwarenessContext.arguments == ()
+    assert user32.AreDpiAwarenessContextsEqual.arguments[0] == 123
+    assert user32.AreDpiAwarenessContextsEqual.arguments[1].value == ctypes.c_void_p(-4).value
+
+
+def test_dpi_probe_fails_closed_when_windows_api_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unavailable(*_args: object, **_kwargs: object) -> object:
+        raise OSError("user32 unavailable")
+
+    monkeypatch.setattr(chart_capture_module.ctypes, "WinDLL", unavailable)
+
+    assert chart_capture_module._is_per_monitor_v2_dpi_aware() is False
+
+
+def test_dpi_probe_fails_closed_outside_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(chart_capture_module.sys, "platform", "linux")
+
+    assert chart_capture_module._is_per_monitor_v2_dpi_aware() is False
 
 def test_capture_chart_requires_per_monitor_v2_dpi_awareness_before_connect(
     tmp_path: Path,
@@ -553,6 +605,18 @@ def test_capture_chart_rejects_each_dimension_mismatch(
     with pytest.raises(ChartCaptureError, match="dimensions different"):
         adapter.capture_chart()
 
+
+def test_capture_chart_rejects_missing_physical_monitor_bounds(tmp_path: Path) -> None:
+    screen = FakeScreen(
+        FakeScreenshot(b"rgb", FakeSize(1366, 360)),
+        [{"left": 0, "top": 0, "width": 1920, "height": 1080}],
+    )
+    adapter, _, _ = make_adapter(tmp_path, screen=screen)
+
+    with pytest.raises(ChartCaptureError, match="individual physical monitor bounds"):
+        adapter.capture_chart()
+
+    assert screen.region is None
 
 def test_capture_chart_accepts_negative_coordinates_on_a_physical_monitor(
     tmp_path: Path,

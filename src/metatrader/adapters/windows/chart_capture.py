@@ -33,11 +33,10 @@ def _is_per_monitor_v2_dpi_aware() -> bool:
         are_equal = user32.AreDpiAwarenessContextsEqual
         are_equal.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         are_equal.restype = ctypes.c_bool
-        return bool(
-            are_equal(get_context(), ctypes.c_void_p(-4))
-        )
+        return bool(are_equal(get_context(), ctypes.c_void_p(-4)))
     except (AttributeError, OSError):
         return False
+
 
 class ChartCaptureError(RuntimeError):
     """Raised when a trustworthy chart screenshot cannot be produced."""
@@ -151,7 +150,11 @@ class WindowsChartCaptureAdapter:
             raise ValueError("timeout_seconds must be finite and positive")
         self._terminal_path = terminal_path
         self._timeout_seconds = timeout_seconds
-        self._dpi_awareness_probe = dpi_awareness_probe or _is_per_monitor_v2_dpi_aware
+        self._dpi_awareness_probe = (
+            dpi_awareness_probe
+            if dpi_awareness_probe is not None
+            else _is_per_monitor_v2_dpi_aware
+        )
 
         if (
             application_factory is None
@@ -193,7 +196,7 @@ class WindowsChartCaptureAdapter:
         """Capture a visible chart without starting or changing the terminal."""
         if not self._dpi_awareness_probe():
             raise ChartCaptureError(
-                "Chart capture requires Per-Monitor V2 DPI awareness in the calling process"
+                "Chart capture requires Per-Monitor V2 DPI awareness in the calling thread"
             )
         if not self._terminal_path.is_file():
             raise ChartCaptureError(
