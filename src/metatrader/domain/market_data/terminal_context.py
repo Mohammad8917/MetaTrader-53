@@ -74,6 +74,7 @@ class InstrumentDescriptor:
     symbol: str
     description: str
     base_currency: str | None
+    quote_currency: str | None
     profit_currency: str | None
     margin_currency: str | None
     digits: int
@@ -91,7 +92,7 @@ class InstrumentDescriptor:
         for field_name in ("point", "tick_size", "contract_size"):
             _require_positive_decimal(getattr(self, field_name), field_name)
         object.__setattr__(self, "symbol", symbol)
-        for field_name in ("base_currency", "profit_currency", "margin_currency"):
+        for field_name in ("base_currency", "quote_currency", "profit_currency", "margin_currency"):
             object.__setattr__(
                 self,
                 field_name,
