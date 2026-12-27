@@ -8,7 +8,6 @@ from metatrader.domain.analysis.pivots import (
     OHLCBar,
 )
 
-
 BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
