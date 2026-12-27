@@ -1,0 +1,40 @@
+name: Refresh desktop dependency lock
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pyproject.toml"
+      - ".github/workflows/refresh-desktop-lock.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lock:
+    if: startsWith(github.event.head_commit.message, 'chore: add local chart automation foundations')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.15.3"
+      - name: Install uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e
+        with:
+          version: "0.14.0"
+      - name: Resolve and install pinned desktop dependencies
+        run: |
+          uv lock
+          uv sync --locked --python 3.15 --extra desktop --group dev
+          uv run --locked --python 3.15 python -c "import cv2; import mss; import pywinauto"
+      - name: Commit generated lock
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add uv.lock
+          git commit -m "build: lock verified local chart automation dependencies"
+          git push
