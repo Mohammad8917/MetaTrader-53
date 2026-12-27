@@ -70,7 +70,7 @@ show_error_codes = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-ra --strict-config --strict-markers"
+addopts = "-ra --strict-config --strict-markers --cov=metatrader --cov-branch --cov-report=term-missing"
 markers = [
   "integration: requires a real external component or service",
   "slow: exceeds the fast local test budget",
