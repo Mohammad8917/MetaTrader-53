@@ -127,8 +127,6 @@ class FakeApplication:
         return self._windows
 
 
-
-
 class FakeWin32Function:
     def __init__(self, result: object) -> None:
         self.result = result
@@ -146,6 +144,7 @@ class FakeUser32:
         self.GetThreadDpiAwarenessContext = FakeWin32Function(123)
         self.AreDpiAwarenessContextsEqual = FakeWin32Function(contexts_equal)
 
+
 class FakeScreen:
     def __init__(
         self,
@@ -153,10 +152,14 @@ class FakeScreen:
         monitors: list[dict[str, int]] | None = None,
     ) -> None:
         self.screenshot = screenshot
-        self.monitors = monitors if monitors is not None else [
-            {"left": 0, "top": 0, "width": 1920, "height": 1080},
-            {"left": 0, "top": 0, "width": 1920, "height": 1080},
-        ]
+        self.monitors = (
+            monitors
+            if monitors is not None
+            else [
+                {"left": 0, "top": 0, "width": 1920, "height": 1080},
+                {"left": 0, "top": 0, "width": 1920, "height": 1080},
+            ]
+        )
         self.region: FakeRegion | None = None
 
     def __enter__(self) -> FakeScreen:
@@ -265,6 +268,7 @@ def test_dpi_probe_fails_closed_outside_windows(monkeypatch: pytest.MonkeyPatch)
 
     assert chart_capture_module._is_per_monitor_v2_dpi_aware() is False
 
+
 def test_capture_chart_requires_per_monitor_v2_dpi_awareness_before_connect(
     tmp_path: Path,
 ) -> None:
@@ -275,6 +279,7 @@ def test_capture_chart_requires_per_monitor_v2_dpi_awareness_before_connect(
 
     assert application.connected_path is None
     assert screen.region is None
+
 
 def test_capture_chart_does_not_start_terminal_when_process_is_missing(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(
@@ -620,6 +625,7 @@ def test_capture_chart_rejects_missing_physical_monitor_bounds(tmp_path: Path) -
 
     assert screen.region is None
 
+
 def test_capture_chart_accepts_negative_coordinates_on_a_physical_monitor(
     tmp_path: Path,
 ) -> None:
@@ -663,6 +669,7 @@ def test_capture_chart_rejects_workspace_spanning_physical_monitors(
         adapter.capture_chart()
 
     assert screen.region is None
+
 
 def test_capture_chart_rejects_missing_workspace(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(tmp_path)

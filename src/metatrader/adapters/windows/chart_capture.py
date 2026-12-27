@@ -151,9 +151,7 @@ class WindowsChartCaptureAdapter:
         self._terminal_path = terminal_path
         self._timeout_seconds = timeout_seconds
         self._dpi_awareness_probe = (
-            dpi_awareness_probe
-            if dpi_awareness_probe is not None
-            else _is_per_monitor_v2_dpi_aware
+            dpi_awareness_probe if dpi_awareness_probe is not None else _is_per_monitor_v2_dpi_aware
         )
 
         if (

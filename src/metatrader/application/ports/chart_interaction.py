@@ -16,10 +16,10 @@ DrawingTool = Literal[
 ]
 
 
-
 def _require_integer(value: int, field: str) -> None:
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{field} must be an integer")
+
 
 @dataclass(frozen=True, slots=True)
 class ScreenPoint:

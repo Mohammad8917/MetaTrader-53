@@ -24,6 +24,7 @@ def test_screen_rectangle_rejects_non_integer_geometry(value: object) -> None:
     with pytest.raises(TypeError, match="integer"):
         ScreenRect(left=0, top=0, width=value, height=10)  # type: ignore[arg-type]
 
+
 def test_screen_rectangle_requires_positive_dimensions() -> None:
     with pytest.raises(ValueError, match="positive"):
         ScreenRect(left=0, top=0, width=0, height=500)
