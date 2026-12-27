@@ -93,9 +93,9 @@ class ConfirmedPivotDetector:
     __slots__ = (
         "_allowed_equal_bars",
         "_bars_seen",
+        "_following_bars",
         "_last_timestamp",
         "_preceding_bars",
-        "_following_bars",
         "_window",
     )
 
