@@ -35,7 +35,9 @@ CI runs on Windows for CPython 3.13, 3.14, and 3.15. The 3.15 entry resolves the
 
 ## Coverage gate
 
-Branch coverage and a 100% threshold are configured. The current scaffold contains no product implementation, so coverage is not yet a meaningful acceptance result and is not run against empty package placeholders. Once executable product code is introduced, CI must run branch coverage with `--cov=metatrader --cov-branch --cov-fail-under=100`; no reduction of the threshold is permitted without a formally approved policy change.
+Every pytest invocation now collects package-wide branch coverage through the mandatory pytest configuration: `--cov=metatrader --cov-branch --cov-report=term-missing`. The configured `fail_under = 100` threshold is therefore enforced in every Windows/Python CI matrix leg; a plain passing test count is insufficient if any statement or branch is uncovered. No reduction of the threshold is permitted without a formally approved policy change.
+
+A 100% result applies only to the executable code present at the exact tested commit. It does not prove unimplemented product capabilities, live-terminal behavior, OCR accuracy, chart calibration, or trading-analysis quality. Those require their own integration and acceptance evidence.
 
 ## Evidence status
 
