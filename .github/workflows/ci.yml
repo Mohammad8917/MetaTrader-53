@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-tests:
+    name: Windows / Python ${{ matrix.python-version }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13", "3.14", "3.15"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Verify interpreter
+        shell: pwsh
+        run: |
+          $actual = python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+          if ($actual -ne '${{ matrix.python-version }}') { throw "Expected Python ${{ matrix.python-version }}, got $actual" }
+      - name: Generate the initial lock only when absent
+        if: ${{ hashFiles('uv.lock') == '' }}
+        run: uv lock --python "${{ matrix.python-version }}"
+      - name: Verify lock consistency
+        run: uv lock --check
+      - name: Install locked environment
+        run: uv sync --locked --python "${{ matrix.python-version }}" --group dev
+      - name: Verify formatting
+        run: uv run --locked --python "${{ matrix.python-version }}" ruff format --check .
+      - name: Lint
+        run: uv run --locked --python "${{ matrix.python-version }}" ruff check .
+      - name: Type check
+        run: uv run --locked --python "${{ matrix.python-version }}" mypy src/metatrader
+      - name: Verify architecture boundaries
+        run: uv run --locked --python "${{ matrix.python-version }}" lint-imports
+      - name: Unit and architecture tests
+        run: uv run --locked --python "${{ matrix.python-version }}" pytest
+
+  security-and-build:
+    name: Security and build validation
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.15.3"
+      - name: Install uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Generate the initial lock only when absent
+        if: ${{ hashFiles('uv.lock') == '' }}
+        run: uv lock --python "3.15"
+      - name: Verify lock consistency
+        run: uv lock --check
+      - name: Publish uv lock artifact for review
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: generated-uv-lock
+          path: uv.lock
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install locked environment
+        run: uv sync --locked --python "3.15" --group dev
+      - name: Dependency vulnerability audit
+        run: uv run --locked --python "3.15" pip-audit
+      - name: Security lint
+        run: uv run --locked --python "3.15" bandit -r src/metatrader -c pyproject.toml
+      - name: Build distributions
+        run: uv build --no-build-isolation
