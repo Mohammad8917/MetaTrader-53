@@ -58,10 +58,12 @@ class FakeWindow:
         visible: bool = True,
         focused: bool = False,
         window_class: str = "ChartWindow",
+        handle: int = 101,
         rectangle: FakeRectangle = FakeRectangle(12, 76, 616, 437),
         children: list[FakeWindow] | None = None,
     ) -> None:
         self.element_info = FakeElementInfo(control_type, name)
+        self.handle = handle
         self._visible = visible
         self._focused = focused
         self._class = window_class
@@ -86,6 +88,34 @@ class FakeWindow:
 
 class FakeProcessNotFoundError(Exception):
     pass
+
+
+class FakeWindowPlacementApi:
+    def __init__(
+        self,
+        *,
+        placements: dict[int, tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]]],
+        visible_handles: set[int],
+    ) -> None:
+        self.placements = placements
+        self.visible_handles = visible_handles
+        self.set_calls: list[tuple[int, int]] = []
+
+    def is_window_visible(self, handle: int) -> bool:
+        return handle in self.visible_handles
+
+    def get_window_placement(
+        self, handle: int
+    ) -> tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]]:
+        return self.placements[handle]
+
+    def set_window_placement(
+        self,
+        handle: int,
+        placement: tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]],
+    ) -> None:
+        self.set_calls.append((handle, placement[1]))
+        self.placements[handle] = placement
 
 
 class FakeApplication:
@@ -150,7 +180,23 @@ def make_adapter(
         window_class="MetaQuotes::MetaTrader::5.00",
         children=[chart],
     )
-    application = FakeApplication(main_windows if main_windows is not None else [main])
+    selected_main_windows = main_windows if main_windows is not None else [main]
+    application = FakeApplication(selected_main_windows)
+    placement_api = FakeWindowPlacementApi(
+        placements={
+            window.handle: (
+                0,
+                1,
+                (-32000, -32000),
+                (-1, -1),
+                (220, 41, 1100, 735),
+            )
+            for window in selected_main_windows
+        },
+        visible_handles={
+            window.handle for window in selected_main_windows if window._visible
+        },
+    )
     application.connect_error = connect_error
     application.start_error = start_error
     capture_screen = screen or FakeScreen(screenshot)
@@ -177,6 +223,7 @@ def make_adapter(
         png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
         region_factory=cast("object", region_factory),  # type: ignore[arg-type]
         process_not_found_error=process_not_found_error,
+        window_placement_api=placement_api,
     )
     return adapter, application, capture_screen
 
@@ -403,6 +450,10 @@ def test_adapter_requires_finite_positive_timeout(tmp_path: Path, timeout: float
             screen_factory=cast("object", lambda: None),  # type: ignore[arg-type]
             png_encoder=cast("object", lambda *_: b""),  # type: ignore[arg-type]
             region_factory=cast("object", lambda **_: None),  # type: ignore[arg-type]
+            window_placement_api=FakeWindowPlacementApi(
+                placements={101: (0, 1, (0, 0), (0, 0), (0, 0, 100, 100))},
+                visible_handles={101},
+            ),
         )
 
 
@@ -504,6 +555,7 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
             png_encoder=base._png_encoder,
             region_factory=base._region_factory,
             process_not_found_error=FakeProcessNotFoundError,
+            window_placement_api=base._window_placement_api,
         )
     elif missing_factory == "screen":
         adapter = WindowsChartCaptureAdapter(
@@ -512,6 +564,7 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
             png_encoder=base._png_encoder,
             region_factory=base._region_factory,
             process_not_found_error=FakeProcessNotFoundError,
+            window_placement_api=base._window_placement_api,
         )
     elif missing_factory == "encoder":
         adapter = WindowsChartCaptureAdapter(
@@ -543,3 +596,47 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
         assert adapter._png_encoder is base._png_encoder
     if missing_factory != "region":
         assert adapter._region_factory is base._region_factory
+
+
+
+@pytest.mark.parametrize("show_command", [1, 2, 3])
+def test_capture_chart_restores_original_window_placement(
+    tmp_path: Path, show_command: int
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+    api = adapter._window_placement_api
+    original = (
+        0,
+        show_command,
+        (-32000, -32000),
+        (-1, -1),
+        (220, 41, 1100, 735),
+    )
+    api.placements[101] = original
+
+    adapter.capture_chart()
+
+    assert api.get_window_placement(101) == original
+    if show_command == 3:
+        assert api.set_calls == []
+    else:
+        assert api.set_calls == [(101, 3), (101, show_command)]
+
+
+def test_capture_chart_restores_window_placement_when_capture_fails(
+    tmp_path: Path,
+) -> None:
+    adapter, _, screen = make_adapter(tmp_path)
+    api = adapter._window_placement_api
+    original = api.get_window_placement(101)
+
+    def fail_grab(_: FakeRegion) -> FakeScreenshot:
+        raise OSError("display unavailable")
+
+    screen.grab = fail_grab  # type: ignore[method-assign]
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+    assert api.get_window_placement(101) == original
+    assert api.set_calls == [(101, 3), (101, 1)]
