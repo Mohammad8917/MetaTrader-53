@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
-        from metatrader.application.ports.chart_interaction import ScreenRect
+    from metatrader.application.ports.chart_interaction import ScreenRect
 
 import cv2
 import numpy as np
@@ -17,7 +17,6 @@ import pytest
 from mss.tools import to_png
 
 import metatrader.adapters.windows.chart_capture as chart_capture_module
-from metatrader.application.ports.chart_interaction import ScreenRect
 from metatrader.adapters.windows.chart_capture import (
     ChartCaptureError,
     WindowsChartCaptureAdapter,
