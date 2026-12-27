@@ -84,8 +84,8 @@ def test_allowed_equal_high_plateau_uses_one_deterministic_midpoint() -> None:
         bar(2, "12", "6"),
         bar(3, "12", "7"),
         bar(4, "9", "8"),
-        bar(5, "8", "9"),
-        bar(6, "7", "10"),
+        bar(5, "8", "7"),
+        bar(6, "7", "6"),
     )
     for item in bars[:5]:
         emitted.extend(detector.update(item))
@@ -126,7 +126,7 @@ def test_oversized_equal_plateau_is_rejected() -> None:
         bar(2, "12", "7"),
         bar(3, "12", "8"),
         bar(4, "10", "9"),
-        bar(5, "9", "10"),
+        bar(5, "9", "8"),
     ):
         emitted.extend(detector.update(item))
     assert not any(item.kind == "high" and item.price == Decimal("12") for item in emitted)
