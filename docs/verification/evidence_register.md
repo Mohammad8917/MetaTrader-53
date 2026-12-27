@@ -2,7 +2,21 @@
 
 Record each verification item with a stable identifier, requirement reference, exact commit SHA, environment, command or procedure, result, artifact location, reviewer, and date. Statuses distinguish not assessed, passed, failed, blocked, and not applicable. Missing evidence is not a pass.
 
-## Latest verified foundation and mapping baseline
+## Latest verified source and causal pivot primitive
+
+- Exact tested repository commit: `5c965d21183c25219b896b32b87e2d45e32bd644`; the implementation source was last changed at `d7ab9927d6df8097c3b5ae34101a237bcc19a16f`.
+- Windows CI run [52114643863](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52114643863): success on exact repository commit `5c965d2`; all four jobs passed (Windows CPython 3.13, 3.14, 3.15, and security/build validation).
+- Exact interpreters: CPython 3.13.17, 3.14.11, and 3.15.3 on Windows.
+- Each Python matrix leg passed Ruff format/lint, strict mypy, import-linter, and all 97 tests.
+- Each Python matrix leg reported 321 executable statements and 132 branches, zero missed, 100.00% statement and branch coverage.
+- Security/build validation passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, and distribution build succeeded.
+- One non-failing upstream `SyntaxWarning` remains in `pywinauto.keyboard.py` for invalid escape sequence `\\;`; it is not suppressed.
+- Added a streaming symmetric-window confirmed-pivot detector. It rejects provisional bars and emits a pivot only after all configured right-side completed bars arrive; output includes both pivot and confirmation timestamps/indices. Prices are Decimal, OHLC values immutable, timestamps timezone-aware, and input timestamps strictly increasing. Pivot output values also validate their kind, price, timestamps, and indices.
+- The pivot algorithm is adapted under Apache-2.0; the modified-file notice, copyright attribution, and complete license text are retained in the repository. See `docs/development/third_party_notices.md` and `licenses/Apache-2.0.txt`.
+- CodeQL run [52114523797](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52114523797): success on source commit `d7ab9927`; the later `5c965d2` commit changes only test formatting, with no production-source changes.
+- The pivot detector is one causal analysis primitive only. It does not establish a complete market-structure engine, support/resistance scoring, multi-timeframe confluence, entry/stop/target analysis, or trading performance.
+
+## Previous verified foundation and mapping baseline
 
 - Tested source commit: `a048941f774ee479554d3b94760f9cf1e8fd8c2c`.
 - Windows CI run: [52109868137](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109868137); conclusion: success.
@@ -41,7 +55,7 @@ Record each verification item with a stable identifier, requirement reference, e
 - No concrete adapter has yet been validated against a real running MetaTrader 5 terminal. Actual terminal process discovery, broker/server extraction, account currency extraction, complete symbol enumeration, and instrument specification extraction remain unproven on a live terminal.
 - No real MT5 mouse/keyboard drawing sequence or post-draw pixel/anchor acceptance test has been run. The selected GUI/image packages have been installed and import-tested, not yet proven against a real terminal build, theme, monitor, or DPI settings.
 - No OCR engine has been selected or benchmarked against representative MT5 screenshots.
-- The multi-timeframe and market-structure documents define required behavior; the full analysis engine, support/resistance scoring, entry/stop/target algorithms, and historical replay are not yet implemented or validated.
+- The multi-timeframe and market-structure documents define required behavior. A causal confirmed-pivot primitive now exists, but the full analysis engine, swing sequencing, BOS/CHoCH, support/resistance scoring, multi-timeframe confluence, entry/stop/target algorithms, and historical replay are not yet implemented or validated.
 - No external market-data API or cloud vision source is part of the selected architecture. Operational observations are restricted to the connected local terminal and its broker feed/visible chart.
 - 100% branch coverage is now actively enforced for current code. It must remain enforced as product code is added; no coverage result may be generalized beyond the exact tested commit and source scope.
 
