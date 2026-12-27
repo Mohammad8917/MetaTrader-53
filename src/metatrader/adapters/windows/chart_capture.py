@@ -383,9 +383,7 @@ class WindowsChartCaptureAdapter:
     @staticmethod
     def _require_main_window_visible(main_window: _Window) -> None:
         if not main_window.is_visible() or main_window.is_minimized():
-            raise ChartCaptureError(
-                "MetaTrader main window is no longer visible and restored"
-            )
+            raise ChartCaptureError("MetaTrader main window is no longer visible and restored")
 
     @staticmethod
     def _has_visible_child_overlay(
