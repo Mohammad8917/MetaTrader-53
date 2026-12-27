@@ -52,3 +52,35 @@ def test_chart_capture_records_symbol_timeframe_and_viewport() -> None:
     assert capture.symbol == "EURUSD.a"
     assert capture.timeframe == "M15"
     assert capture.viewport.width == 1200
+
+
+
+def test_screen_point_rejects_negative_y_coordinate() -> None:
+    with pytest.raises(ValueError, match="non-negative"):
+        ScreenPoint(x=10, y=-1)
+
+
+def test_screen_point_accepts_valid_coordinates() -> None:
+    assert ScreenPoint(x=0, y=0) == ScreenPoint(x=0, y=0)
+
+
+def test_screen_rectangle_rejects_negative_origin() -> None:
+    with pytest.raises(ValueError, match="origin"):
+        ScreenRect(left=10, top=-1, width=100, height=100)
+
+
+@pytest.mark.parametrize(
+    ("symbol", "timeframe"),
+    [("", "H1"), ("EURUSD", "")],
+)
+def test_chart_capture_rejects_missing_symbol_or_timeframe(
+    symbol: str, timeframe: str
+) -> None:
+    with pytest.raises(ValueError, match="identify"):
+        ChartCapture(
+            image_png=b"png",
+            captured_at=datetime(2026, 12, 27, tzinfo=UTC),
+            symbol=symbol,
+            timeframe=timeframe,
+            viewport=ScreenRect(left=0, top=0, width=100, height=100),
+        )
