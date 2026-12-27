@@ -52,16 +52,17 @@ def test_terminal_context_normalizes_account_currency() -> None:
     assert _context().account_currency == "EUR"
 
 
-def test_connected_terminal_requires_explicit_broker_identity() -> None:
-    with pytest.raises(ValueError, match="must identify its broker"):
-        TerminalContext(
-            product="MetaTrader 5",
-            version="5000",
-            broker=None,
-            account_currency=None,
-            connected=True,
-            observed_at=datetime(2026, 12, 27, tzinfo=UTC),
-        )
+def test_connected_terminal_can_represent_unknown_broker_identity() -> None:
+    context = TerminalContext(
+        product="MetaTrader 5",
+        version="5000",
+        broker=None,
+        account_currency=None,
+        connected=True,
+        observed_at=datetime(2026, 12, 27, tzinfo=UTC),
+    )
+    assert context.connected is True
+    assert context.broker is None
 
 
 def test_terminal_context_rejects_naive_observation_timestamp() -> None:

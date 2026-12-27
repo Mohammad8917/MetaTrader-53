@@ -62,8 +62,6 @@ class TerminalContext:
             raise ValueError("Terminal product must not be empty")
         if not self.version.strip():
             raise ValueError("Terminal version must not be empty")
-        if self.connected and self.broker is None:
-            raise ValueError("A connected terminal must identify its broker and server")
         _require_aware_datetime(self.observed_at, "observed_at")
         object.__setattr__(
             self,
