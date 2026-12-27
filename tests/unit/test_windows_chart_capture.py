@@ -253,9 +253,7 @@ def test_dpi_probe_compares_the_calling_thread_with_per_monitor_v2(
     assert cast(
         chart_capture_module.ctypes.c_void_p,
         user32.AreDpiAwarenessContextsEqual.arguments[1],
-    ).value == (
-        chart_capture_module.ctypes.c_void_p(-4).value
-    )
+    ).value == (chart_capture_module.ctypes.c_void_p(-4).value)
 
 
 def test_dpi_probe_fails_closed_when_windows_api_is_unavailable(
