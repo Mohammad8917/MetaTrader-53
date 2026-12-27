@@ -201,7 +201,10 @@ def make_adapter(
 
 
 def test_capture_chart_does_not_start_terminal_when_process_is_missing(tmp_path: Path) -> None:
-    adapter, application, _ = make_adapter(tmp_path, connect_error=FakeProcessNotFoundError("terminal is closed"))
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=FakeProcessNotFoundError("terminal is closed"),
+    )
     with pytest.raises(ChartCaptureError, match="Unable to capture"):
         adapter.capture_chart()
     assert application.started_command is None
@@ -214,18 +217,30 @@ def test_capture_chart_waits_for_main_window_after_connect(tmp_path: Path) -> No
     assert capture.symbol == "XAUUSD."
     assert application.started_command is None
 
-def test_capture_chart_times_out_when_main_window_never_appears(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_capture_chart_times_out_when_main_window_never_appears(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     adapter, application, _ = make_adapter(tmp_path, timeout_seconds=0.25)
     application.window_results = [[], [], [], []]
     clock = [0.0]
     monkeypatch.setattr(chart_capture_module.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(chart_capture_module.time, "sleep", lambda duration: clock.__setitem__(0, clock[0] + duration))
-    with pytest.raises(ChartCaptureError, match="Timed out waiting for the visible MetaTrader main window"):
+    monkeypatch.setattr(
+        chart_capture_module.time,
+        "sleep",
+        lambda duration: clock.__setitem__(0, clock[0] + duration),
+    )
+    with pytest.raises(
+        ChartCaptureError,
+        match="Timed out waiting for the visible MetaTrader main window",
+    ):
         adapter.capture_chart()
     assert application.started_command is None
 
 def test_capture_chart_fails_closed_for_connection_errors_without_launch(tmp_path: Path) -> None:
-    adapter, application, _ = make_adapter(tmp_path, connect_error=RuntimeError("UI automation unavailable"))
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=RuntimeError("UI automation unavailable"),
+    )
     with pytest.raises(ChartCaptureError, match="Unable to capture"):
         adapter.capture_chart()
     assert application.started_command is None
@@ -517,12 +532,40 @@ def test_capture_chart_rejects_ambiguous_workspaces(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("missing_factory", ["application", "screen", "encoder", "region"])
+@pytest.mark.parametrize("missing_factory", ["application", "screen", "encoder", "region"])
 def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_factory: str) -> None:
     base, _, _ = make_adapter(tmp_path)
     terminal = tmp_path / "terminal64.exe"
-    supplied = {"application": base._application_factory, "screen": base._screen_factory, "encoder": base._png_encoder, "region": base._region_factory}
-    supplied[missing_factory] = None
-    adapter = WindowsChartCaptureAdapter(terminal, application_factory=supplied["application"], screen_factory=supplied["screen"], png_encoder=supplied["encoder"], region_factory=supplied["region"])
+
+    if missing_factory == "application":
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            screen_factory=base._screen_factory,
+            png_encoder=base._png_encoder,
+            region_factory=base._region_factory,
+        )
+    elif missing_factory == "screen":
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            application_factory=base._application_factory,
+            png_encoder=base._png_encoder,
+            region_factory=base._region_factory,
+        )
+    elif missing_factory == "encoder":
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            application_factory=base._application_factory,
+            screen_factory=base._screen_factory,
+            region_factory=base._region_factory,
+        )
+    else:
+        adapter = WindowsChartCaptureAdapter(
+            terminal,
+            application_factory=base._application_factory,
+            screen_factory=base._screen_factory,
+            png_encoder=base._png_encoder,
+        )
+
     assert adapter._application_factory is not None
     assert adapter._screen_factory is not None
     assert adapter._png_encoder is not None

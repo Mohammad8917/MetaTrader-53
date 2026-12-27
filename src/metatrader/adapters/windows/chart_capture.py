@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+    from types import TracebackType
 
 from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
 
@@ -178,31 +179,56 @@ class WindowsChartCaptureAdapter:
             _, identity = self._find_active_chart(main_window)
             workspace = self._find_chart_workspace(main_window)
             rectangle = workspace.rectangle()
-            viewport = ScreenRect(left=rectangle.left, top=rectangle.top, width=rectangle.right - rectangle.left, height=rectangle.bottom - rectangle.top)
+            viewport = ScreenRect(
+                left=rectangle.left,
+                top=rectangle.top,
+                width=rectangle.right - rectangle.left,
+                height=rectangle.bottom - rectangle.top,
+            )
 
             with self._screen_factory() as screen:
-                region = self._region_factory(left=viewport.left, top=viewport.top, width=viewport.width, height=viewport.height)
+                region = self._region_factory(
+                    left=viewport.left,
+                    top=viewport.top,
+                    width=viewport.width,
+                    height=viewport.height,
+                )
                 screenshot = screen.grab(region)
-                if screenshot.size.width != viewport.width or screenshot.size.height != viewport.height:
-                    raise ChartCaptureError("MSS returned image dimensions different from the requested chart region")
+                if (
+                    screenshot.size.width != viewport.width
+                    or screenshot.size.height != viewport.height
+                ):
+                    raise ChartCaptureError(
+                        "MSS returned image dimensions different from the requested chart region"
+                    )
                 image_png = self._png_encoder(screenshot.rgb, screenshot.size)
 
             # Workspace pixels are not chart-child pixels; revalidate provenance before return.
             _, current_identity = self._find_active_chart(main_window)
             current_rectangle = self._find_chart_workspace(main_window).rectangle()
             if current_identity != identity:
-                raise ChartCaptureError("Chart identity changed during capture; discarding the image")
+                raise ChartCaptureError(
+                    "Chart identity changed during capture; discarding the image"
+                )
             if (
                 current_rectangle.left != rectangle.left
                 or current_rectangle.top != rectangle.top
                 or current_rectangle.right != rectangle.right
                 or current_rectangle.bottom != rectangle.bottom
             ):
-                raise ChartCaptureError("Chart workspace geometry changed during capture; discarding the image")
+                raise ChartCaptureError(
+                    "Chart workspace geometry changed during capture; discarding the image"
+                )
             if not image_png.startswith(_PNG_SIGNATURE):
                 raise ChartCaptureError("MSS image encoder did not return valid PNG data")
 
-            return ChartCapture(image_png=image_png, captured_at=datetime.now(UTC), symbol=identity.symbol, timeframe=identity.timeframe, viewport=viewport)
+            return ChartCapture(
+                image_png=image_png,
+                captured_at=datetime.now(UTC),
+                symbol=identity.symbol,
+                timeframe=identity.timeframe,
+                viewport=viewport,
+            )
         except ChartCaptureError:
             raise
         except Exception as exc:
