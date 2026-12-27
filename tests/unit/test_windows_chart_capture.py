@@ -435,9 +435,7 @@ def test_capture_chart_uses_the_unique_focused_chart_when_multiple_exist(
 def test_capture_chart_rejects_missing_or_ambiguous_main_window(
     tmp_path: Path, main_windows: list[FakeWindow], expected_message: str
 ) -> None:
-    adapter, _, _ = make_adapter(
-        tmp_path, main_windows=main_windows, timeout_seconds=0.01
-    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=main_windows, timeout_seconds=0.01)
 
     with pytest.raises(ChartCaptureError, match=expected_message):
         adapter.capture_chart()
@@ -586,9 +584,7 @@ def test_capture_chart_rejects_hidden_main_window(tmp_path: Path) -> None:
         window_class="MetaQuotes::MetaTrader::5.00",
         visible=False,
     )
-    adapter, _, _ = make_adapter(
-        tmp_path, main_windows=[hidden_main], timeout_seconds=0.01
-    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[hidden_main], timeout_seconds=0.01)
 
     with pytest.raises(
         ChartCaptureError,
