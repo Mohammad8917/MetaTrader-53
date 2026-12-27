@@ -9,6 +9,8 @@ if TYPE_CHECKING:
 
 import pytest
 
+import metatrader.adapters.windows.chart_capture as chart_capture_module
+
 from metatrader.adapters.windows.chart_capture import (
     ChartCaptureError,
     WindowsChartCaptureAdapter,
@@ -134,6 +136,7 @@ class FakeApplication:
         self.started_command: str | None = None
         self.started_timeout: float | None = None
         self.start_error: Exception | None = None
+        self.window_results: list[list[FakeWindow]] = []
 
     def connect(self, *, path: str, timeout: float) -> None:
         self.connected_path = path
@@ -149,6 +152,11 @@ class FakeApplication:
         return self
 
     def windows(self) -> list[FakeWindow]:
+        if self.window_results:
+            result = self.window_results.pop(0)
+            if self.window_results:
+                return result
+            self._windows = result
         return self._windows
 
 
@@ -179,6 +187,7 @@ def make_adapter(
     connect_error: Exception | None = None,
     start_error: Exception | None = None,
     process_not_found_error: type[Exception] | None = FakeProcessNotFoundError,
+    timeout_seconds: float = 5.0,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
     terminal = tmp_path / "terminal64.exe"
     terminal.touch()
@@ -232,6 +241,7 @@ def make_adapter(
 
     adapter = WindowsChartCaptureAdapter(
         terminal,
+        timeout_seconds=timeout_seconds,
         application_factory=cast("object", application_factory),  # type: ignore[arg-type]
         screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
         png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
@@ -253,6 +263,45 @@ def test_capture_chart_starts_terminal_when_process_is_not_found(tmp_path: Path)
     assert capture.symbol == "XAUUSD."
     assert application.started_command == str(tmp_path / "terminal64.exe")
     assert application.started_timeout == 5.0
+
+
+def test_capture_chart_waits_for_main_window_after_terminal_start(tmp_path: Path) -> None:
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=FakeProcessNotFoundError("terminal is closed"),
+    )
+    expected_windows = application.windows()
+    application.window_results = [[], expected_windows]
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "XAUUSD."
+    assert application.started_command == str(tmp_path / "terminal64.exe")
+
+
+def test_capture_chart_times_out_when_main_window_never_appears(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=FakeProcessNotFoundError("terminal is closed"),
+        timeout_seconds=0.25,
+    )
+    application.window_results = [[], [], [], []]
+    clock = [0.0]
+    monkeypatch.setattr(chart_capture_module.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        chart_capture_module.time,
+        "sleep",
+        lambda duration: clock.__setitem__(0, clock[0] + duration),
+    )
+
+    with pytest.raises(
+        ChartCaptureError, match="Timed out waiting for the visible MetaTrader main window"
+    ):
+        adapter.capture_chart()
+
+    assert application.started_command == str(tmp_path / "terminal64.exe")
 
 
 def test_capture_chart_fails_closed_without_process_error_classifier(tmp_path: Path) -> None:
