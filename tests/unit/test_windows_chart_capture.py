@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import builtins
 from dataclasses import dataclass
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 import pytest
 
@@ -148,10 +150,10 @@ def make_adapter(
 
     adapter = WindowsChartCaptureAdapter(
         terminal,
-        application_factory=cast(object, application_factory),  # type: ignore[arg-type]
-        screen_factory=cast(object, screen_factory),  # type: ignore[arg-type]
-        png_encoder=cast(object, png_encoder),  # type: ignore[arg-type]
-        region_factory=cast(object, region_factory),  # type: ignore[arg-type]
+        application_factory=cast("object", application_factory),  # type: ignore[arg-type]
+        screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
+        png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
+        region_factory=cast("object", region_factory),  # type: ignore[arg-type]
     )
     return adapter, application, capture_screen
 
@@ -295,10 +297,10 @@ def test_adapter_requires_finite_positive_timeout(tmp_path: Path, timeout: float
         WindowsChartCaptureAdapter(
             terminal,
             timeout_seconds=timeout,
-            application_factory=cast(object, lambda **_: None),  # type: ignore[arg-type]
-            screen_factory=cast(object, lambda: None),  # type: ignore[arg-type]
-            png_encoder=cast(object, lambda *_: b""),  # type: ignore[arg-type]
-            region_factory=cast(object, lambda **_: None),  # type: ignore[arg-type]
+            application_factory=cast("object", lambda **_: None),  # type: ignore[arg-type]
+            screen_factory=cast("object", lambda: None),  # type: ignore[arg-type]
+            png_encoder=cast("object", lambda *_: b""),  # type: ignore[arg-type]
+            region_factory=cast("object", lambda **_: None),  # type: ignore[arg-type]
         )
 
 
