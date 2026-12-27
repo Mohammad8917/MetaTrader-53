@@ -54,7 +54,7 @@ class TerminalContext:
     version: str
     broker: BrokerIdentity | None
     account_currency: str | None
-    connected: bool
+    connected: bool | None
     observed_at: datetime
 
     def __post_init__(self) -> None:
@@ -68,6 +68,14 @@ class TerminalContext:
             "account_currency",
             _normalize_currency(self.account_currency, "account_currency"),
         )
+        if self.connected is not None and not isinstance(self.connected, bool):
+            raise ValueError("connected must be true, false, or unknown")
+        if self.connected is not True and (
+            self.broker is not None or self.account_currency is not None
+        ):
+            raise ValueError(
+                "A disconnected or unknown terminal cannot claim account identity or currency"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,8 +118,10 @@ class TerminalSnapshot:
     instruments: tuple[InstrumentDescriptor, ...]
 
     def __post_init__(self) -> None:
-        if not self.context.connected and self.instruments:
-            raise ValueError("A disconnected terminal cannot claim an available instrument list")
+        if self.context.connected is not True and self.instruments:
+            raise ValueError(
+                "A disconnected or unknown terminal cannot claim an available instrument list"
+            )
         normalized_symbols = [item.symbol.casefold() for item in self.instruments]
         if len(normalized_symbols) != len(set(normalized_symbols)):
             raise ValueError("Instrument symbols must be unique within a terminal snapshot")

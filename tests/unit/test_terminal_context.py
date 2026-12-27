@@ -12,15 +12,17 @@ from metatrader.domain.market_data.terminal_context import (
 )
 
 
-def _context(*, connected: bool = True) -> TerminalContext:
+def _context(*, connected: bool | None = True) -> TerminalContext:
     broker = (
-        BrokerIdentity(company=" Example Broker ", server=" Demo-Server ") if connected else None
+        BrokerIdentity(company=" Example Broker ", server=" Demo-Server ")
+        if connected is True
+        else None
     )
     return TerminalContext(
         product="MetaTrader 5",
         version="5000",
         broker=broker,
-        account_currency=" eur ",
+        account_currency=" eur " if connected is True else None,
         connected=connected,
         observed_at=datetime(2026, 12, 27, tzinfo=UTC),
     )
@@ -127,8 +129,52 @@ def test_snapshot_rejects_duplicate_symbols_case_insensitively() -> None:
 
 
 def test_disconnected_terminal_cannot_claim_available_instruments() -> None:
-    with pytest.raises(ValueError, match="disconnected terminal"):
+    with pytest.raises(ValueError, match="disconnected or unknown terminal"):
         TerminalSnapshot(context=_context(connected=False), instruments=(_instrument(),))
+
+
+def test_unknown_connection_state_cannot_claim_account_metadata() -> None:
+    with pytest.raises(ValueError, match="cannot claim account identity or currency"):
+        TerminalContext(
+            product="MetaTrader 5",
+            version="5000",
+            broker=None,
+            account_currency="EUR",
+            connected=None,
+            observed_at=datetime(2026, 12, 27, tzinfo=UTC),
+        )
+
+
+def test_unknown_connection_state_is_preserved_without_account_metadata() -> None:
+    context = _context(connected=None)
+    assert context.connected is None
+    assert context.broker is None
+    assert context.account_currency is None
+    assert TerminalSnapshot(context=context, instruments=()).instruments == ()
+
+
+def test_disconnected_terminal_cannot_claim_account_currency() -> None:
+    with pytest.raises(ValueError, match="cannot claim account identity or currency"):
+        TerminalContext(
+            product="MetaTrader 5",
+            version="5000",
+            broker=None,
+            account_currency="EUR",
+            connected=False,
+            observed_at=datetime(2026, 12, 27, tzinfo=UTC),
+        )
+
+
+def test_terminal_context_rejects_non_boolean_connection_state() -> None:
+    with pytest.raises(ValueError, match="connected must be"):
+        TerminalContext(
+            product="MetaTrader 5",
+            version="5000",
+            broker=None,
+            account_currency=None,
+            connected=1,  # type: ignore[arg-type]
+            observed_at=datetime(2026, 12, 27, tzinfo=UTC),
+        )
 
 
 def test_currency_fields_reject_ambiguous_non_codes() -> None:
@@ -138,7 +184,7 @@ def test_currency_fields_reject_ambiguous_non_codes() -> None:
             version="5000",
             broker=None,
             account_currency="EURO/USD",
-            connected=False,
+            connected=True,
             observed_at=datetime(2026, 12, 27, tzinfo=UTC),
         )
 
