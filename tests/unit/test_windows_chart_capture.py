@@ -493,9 +493,7 @@ def test_capture_chart_rejects_negative_screen_origin(tmp_path: Path) -> None:
     "missing_factory",
     ["application", "screen", "encoder", "region"],
 )
-def test_adapter_fills_only_missing_optional_factory(
-    tmp_path: Path, missing_factory: str
-) -> None:
+def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_factory: str) -> None:
     base, _, _ = make_adapter(tmp_path)
     terminal = tmp_path / "terminal64.exe"
 
