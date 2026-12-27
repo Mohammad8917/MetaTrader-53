@@ -183,9 +183,8 @@ class WindowsChartCaptureAdapter:
                     timeout=self._timeout_seconds,
                 )
             except Exception as exc:
-                if (
-                    self._process_not_found_error is None
-                    or not isinstance(exc, self._process_not_found_error)
+                if self._process_not_found_error is None or not isinstance(
+                    exc, self._process_not_found_error
                 ):
                     raise
                 application.start(
