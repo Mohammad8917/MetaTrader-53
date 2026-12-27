@@ -14,9 +14,15 @@ This document defines the executable local equivalents of the required CI gates.
 
 - `pywinauto` owns Windows window/control discovery and all mouse/keyboard input.
 - `mss` owns local screen capture of the active chart region.
-- `opencv-python-headless` owns local image preprocessing and geometric/visual checks.
+- `numpy` provides the in-memory byte-buffer view passed to OpenCV; it is not a market-calculation dependency.
+- `opencv-python-headless` validates PNG structure/decoded dimensions and owns local image preprocessing and geometric/visual checks.
 - Do not add PyAutoGUI as a second mouse/keyboard owner or add remote market-data clients.
 - All pinned versions must install and import on Windows CPython 3.13, 3.14, and 3.15.
+
+- The capture validator checks PNG signature, IHDR format/dimensions, chunk ordering and CRCs, contiguous IDAT data, IEND termination, OpenCV decode success, decoded dimensions, and three-channel RGB shape.
+- A deterministic test exercises the actual pinned `mss.tools.to_png` encoder output through the same validator; corrupted CRC, truncated chunks, malformed IHDR/IEND, invalid IDAT, and wrong decoded shapes must fail closed.
+- Before and after MSS capture, the Windows adapter checks topmost/non-topmost Z-order bands and UIA child popup controls. Any overlapping visible window or unverifiable Z-order rejects the capture. These bounding-rectangle checks are conservative and still require live MT5 acceptance.
+- `ChartCapture.capture_scope` is `workspace`; its `viewport` is not a plot-area calibration rectangle. Plot-area detection is a separate, currently unimplemented capability.
 
 ## Quality commands
 

@@ -4,13 +4,13 @@
 
 The application works on the actual MetaTrader 5 desktop chart, as a skilled human operator would: identify the active chart, inspect what is visible, navigate timeframes, select a chart tool, move/click/drag with the mouse, use only chart-safe keyboard actions, and inspect the resulting chart again. No external market feed, web quote API, remote chart, or cloud vision service is permitted.
 
-The selected local toolchain has distinct owners: pywinauto for Windows window/control discovery and mouse/keyboard input; MSS for screenshot capture; OpenCV headless for local image processing. Do not add PyAutoGUI as a second input owner. All selected package versions are installed through the `desktop` extra and must pass the Windows Python matrix.
+The selected local toolchain has distinct owners: pywinauto for Windows window/control discovery and mouse/keyboard input; MSS for screenshot capture/PNG encoding; NumPy for the in-memory byte-buffer bridge; OpenCV headless for PNG validation and local image processing. Do not add PyAutoGUI as a second input owner. All selected package versions are installed through the `desktop` extra and must pass the Windows Python matrix.
 
 ## Pre-action verification
 
 Before any chart action, verify:
 - the foreground process and window are the expected MetaTrader 5 terminal;
-- the active chart region is known and not covered by dialogs, tooltips, panels, or another window;
+- the captured Workspace is not overlapped by visible top-level windows or UIA child dialogs, menus, and tooltips; the adapter's conservative Z-order/overlay checks must succeed;
 - the exact symbol and timeframe match the analysis request;
 - the chart is connected and its latest visible data is fresh enough;
 - the current display resolution, monitor, DPI scaling, chart dimensions, zoom, scroll position, and axis scale are known;
@@ -20,7 +20,7 @@ If any check fails, cancel the action and request a fresh observation. Never sen
 
 ## Chart observation and navigation
 
-- Capture the chart region locally before analysis and after every state-changing action.
+- Capture the single-chart Workspace locally before analysis and after every state-changing action. The capture scope is explicitly `workspace`; do not assume the Workspace rectangle is the plot-only region. Plot-area bounds must be identified and calibrated independently before price/time mapping.
 - Navigate symbols and timeframes through the visible terminal controls. The required initial timeframe set includes M1, M5, M15, M30, H1, H4, D1, W1, and MN1 when the broker/terminal provides them.
 - Use top-down analysis: higher timeframes establish major regime and structure; intermediate timeframes establish active zones; lower timeframes refine timing only when context agrees.
 - Preserve broker-server time and the visible chart's time axis semantics. Never treat missing bars, weekends, sessions, or chart gaps as equally spaced elapsed time.
@@ -53,4 +53,4 @@ The UI adapter must not expose order placement, order modification, order cancel
 
 ## Failure and abstention
 
-Stop immediately if focus is lost, the active chart changes, the symbol/timeframe is ambiguous, the chart is disconnected, a modal dialog appears, a drawing tool cannot be verified, calibration is invalid, or the screenshot is occluded. Do not continue with stale coordinates or guessed anchors.
+Stop immediately if focus is lost, the active chart changes, the symbol/timeframe is ambiguous, the chart is disconnected, a modal dialog appears, a drawing tool cannot be verified, calibration is invalid, the top-level Z-order cannot be inspected, a visible UIA popup overlaps the Workspace, or the screenshot is occluded. The current overlap checks are conservative and still require live-terminal validation. Do not continue with stale coordinates or guessed anchors.
