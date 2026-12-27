@@ -170,7 +170,8 @@ class ConfirmedPivotDetector:
         self._window.append((index, bar))
         self._bars_seen += 1
         self._last_timestamp = bar.timestamp
-        if len(self._window) != self._window.maxlen:
+        minimum_window = self._preceding_bars + self._following_bars + 1
+        if len(self._window) < minimum_window:
             return ()
 
         window = tuple(self._window)
@@ -197,6 +198,8 @@ class ConfirmedPivotDetector:
             if previous_price != pivot_price:
                 break
             plateau_start -= 1
+        if plateau_start < self._preceding_bars:
+            return None
         if getattr(window[plateau_start - 1][1], field) == pivot_price:
             return None
 

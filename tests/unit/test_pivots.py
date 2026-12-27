@@ -251,8 +251,8 @@ def test_confirmed_pivot_rejects_invalid_kind_time_price_and_indices() -> None:
 
 def test_confirmed_pivot_event_is_not_rewritten_by_later_bars() -> None:
     detector = ConfirmedPivotDetector(1, 1)
-    detector.update(bar(0, "8", "7"))
-    detector.update(bar(1, "20", "6"))
+    detector.update(bar(0, "8", "6"))
+    detector.update(bar(1, "20", "7"))
     first = detector.update(bar(2, "10", "8"))
     assert len(first) == 1
     confirmed = first[0]
@@ -273,3 +273,12 @@ def test_candidate_must_dominate_both_preceding_and_following_bars() -> None:
         detector = ConfirmedPivotDetector(1)
         events = tuple(event for item in bars for event in detector.update(item))
         assert not any(event.kind == kind and event.pivot_index == 1 for event in events)
+
+
+
+def test_plateau_without_enough_preceding_history_is_rejected() -> None:
+    detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=1)
+    events = []
+    for item in (bar(0, "12", "8"), bar(1, "12", "9"), bar(2, "10", "10")):
+        events.extend(detector.update(item))
+    assert not any(event.kind == "high" and event.price == Decimal("12") for event in events)
