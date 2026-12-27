@@ -192,16 +192,13 @@ class ConfirmedPivotDetector:
         plateau_end = len(window) - 1 - self._following_bars
         pivot_price = getattr(window[plateau_end][1], field)
         plateau_start = plateau_end
-        equal_bars = 0
-
-        while plateau_start > 0:
+        for _ in range(self._allowed_equal_bars):
             previous_price = getattr(window[plateau_start - 1][1], field)
             if previous_price != pivot_price:
                 break
-            equal_bars += 1
-            if equal_bars > self._allowed_equal_bars:
-                return None
             plateau_start -= 1
+        if getattr(window[plateau_start - 1][1], field) == pivot_price:
+            return None
 
         plateau_length = plateau_end - plateau_start + 1
         is_high = kind == "high"
