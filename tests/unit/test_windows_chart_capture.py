@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 import cv2
 import numpy as np
 import pytest
+from mss.tools import to_png
 
 import metatrader.adapters.windows.chart_capture as chart_capture_module
 from metatrader.adapters.windows.chart_capture import (
@@ -132,12 +133,13 @@ class FakeApplication:
 
 
 def _make_png(width: int, height: int, *, grayscale: bool = False) -> bytes:
-    shape = (height, width) if grayscale else (height, width, 3)
-    image = np.zeros(shape, dtype=np.uint8)
-    success, encoded = cv2.imencode(".png", image)
-    if not success:
-        raise RuntimeError("OpenCV could not encode the test PNG fixture")
-    return encoded.tobytes()
+    if grayscale:
+        image = np.zeros((height, width), dtype=np.uint8)
+        success, encoded = cv2.imencode(".png", image)
+        if not success:
+            raise RuntimeError("OpenCV could not encode the grayscale test PNG fixture")
+        return encoded.tobytes()
+    return to_png(bytes(width * height * 3), (width, height))
 
 
 def _png_chunk(kind: bytes, payload: bytes) -> bytes:
@@ -684,6 +686,12 @@ def test_capture_chart_rejects_decoded_image_shape_mismatch(
 
     with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
         adapter.capture_chart()
+
+
+def test_mss_to_png_output_passes_strict_capture_validation() -> None:
+    image_png = to_png(bytes(1366 * 360 * 3), (1366, 360))
+
+    assert chart_capture_module._validate_png_image(image_png, 1366, 360)
 
 
 def test_capture_chart_rejects_png_with_corrupt_chunk_crc(tmp_path: Path) -> None:
