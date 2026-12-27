@@ -401,7 +401,7 @@ def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
     assert capture.timeframe == "H4"
 
 
-def test_capture_chart_uses_the_unique_focused_chart_when_multiple_exist(
+def test_capture_chart_rejects_multiple_charts_even_when_one_is_focused(
     tmp_path: Path,
 ) -> None:
     first = FakeWindow(name="EURUSD,H1")
@@ -412,10 +412,8 @@ def test_capture_chart_uses_the_unique_focused_chart_when_multiple_exist(
     )
     adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
 
-    capture = adapter.capture_chart()
-
-    assert capture.symbol == "XAUUSD."
-    assert capture.timeframe == "D1"
+    with pytest.raises(ChartCaptureError, match="exactly one visible chart identity"):
+        adapter.capture_chart()
 
 
 @pytest.mark.parametrize(
@@ -460,6 +458,25 @@ def test_capture_chart_rejects_no_readable_chart(tmp_path: Path) -> None:
     adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
 
     with pytest.raises(ChartCaptureError, match="No visible chart"):
+        adapter.capture_chart()
+
+
+
+
+def test_capture_chart_discards_image_when_chart_identity_changes_during_capture(
+    tmp_path: Path,
+) -> None:
+    adapter, application, screen = make_adapter(tmp_path)
+    main = application.windows()[0]
+    chart = next(child for child in main._children if child.element_info.control_type == "Window")
+
+    def change_identity(region: FakeRegion) -> FakeScreenshot:
+        chart.element_info = FakeElementInfo("Window", "EURUSD,H1")
+        return screen.screenshot
+
+    screen.grab = change_identity  # type: ignore[method-assign]
+
+    with pytest.raises(ChartCaptureError, match="identity changed during capture"):
         adapter.capture_chart()
 
 

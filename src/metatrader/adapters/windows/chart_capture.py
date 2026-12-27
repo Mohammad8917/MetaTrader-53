@@ -128,11 +128,10 @@ class _PngEncoder(Protocol):
 
 
 class WindowsChartCaptureAdapter:
-    """Capture the single active MT5 chart, starting MT5 only when it is closed.
+    """Capture the Workspace only when it contains one identifiable MT5 chart.
 
-    The adapter temporarily maximizes the main window for capture and restores
-    its exact prior placement. It never moves the chart, changes chart scale,
-    or focuses a window.
+    The selected chart identity is attached to Workspace pixels only after
+    uniqueness and pre/post-capture identity/geometry checks succeed.
     """
 
     def __init__(
@@ -264,6 +263,26 @@ class WindowsChartCaptureAdapter:
                         )
                     image_png = self._png_encoder(screenshot.rgb, screenshot.size)
 
+                # The captured pixels belong to the Workspace pane, not to the
+                # selected chart child. Revalidate the one-to-one identity before
+                # assigning chart provenance to those pixels.
+                _, current_identity = self._find_active_chart(main_window)
+                current_workspace = self._find_chart_workspace(main_window)
+                current_rectangle = current_workspace.rectangle()
+                if current_identity != identity:
+                    raise ChartCaptureError(
+                        "Chart identity changed during capture; discarding the image"
+                    )
+                if (
+                    current_rectangle.left != rectangle.left
+                    or current_rectangle.top != rectangle.top
+                    or current_rectangle.right != rectangle.right
+                    or current_rectangle.bottom != rectangle.bottom
+                ):
+                    raise ChartCaptureError(
+                        "Chart workspace geometry changed during capture; discarding the image"
+                    )
+
                 if not image_png.startswith(_PNG_SIGNATURE):
                     raise ChartCaptureError("MSS image encoder did not return valid PNG data")
 
@@ -356,15 +375,12 @@ class WindowsChartCaptureAdapter:
 
         if not matches:
             raise ChartCaptureError("No visible chart window with a readable identity was found")
-        if len(matches) == 1:
-            return matches[0]
-
-        focused = [match for match in matches if match[0].has_focus()]
-        if len(focused) != 1:
+        if len(matches) != 1:
             raise ChartCaptureError(
-                f"Chart identity is ambiguous; found {len(matches)} visible charts"
+                "Workspace capture requires exactly one visible chart identity; "
+                f"found {len(matches)}"
             )
-        return focused[0]
+        return matches[0]
 
     @staticmethod
     def _parse_chart_identity(title: str) -> _ChartIdentity:
