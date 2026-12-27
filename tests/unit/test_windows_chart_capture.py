@@ -372,9 +372,7 @@ def test_capture_chart_discards_image_when_workspace_geometry_changes_during_cap
 ) -> None:
     adapter, application, screen = make_adapter(tmp_path)
     main = application.windows()[0]
-    workspace = next(
-        child for child in main._children if child.element_info.name == "Workspace"
-    )
+    workspace = next(child for child in main._children if child.element_info.name == "Workspace")
 
     def change_workspace(_: FakeRegion) -> FakeScreenshot:
         workspace._rectangle = FakeRectangle(0, 74, 1367, 434)
