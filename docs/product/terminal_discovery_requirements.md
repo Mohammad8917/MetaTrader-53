@@ -28,6 +28,16 @@ These values are distinct and must never be conflated:
 
 The terminal may expose CFDs, metals, indices, futures, shares, crypto instruments, and broker-specific synthetic symbols. Do not force every instrument into a six-letter FX-pair model. Currency fields may be absent or broker-specific. Preserve the terminal's exact values and represent unknown fields as unknown.
 
+## Official API mapping and non-inference rules
+
+When the official MetaTrader5 Python API is used through an isolated adapter, its documented read operations include `terminal_info()`, `account_info()`, `symbols_get()`, and `symbol_info()`. The adapter must use only these approved read operations and must filter returned named tuples before they cross the adapter boundary.
+
+- `account_info()` returns a broad account structure. Serialize only the explicitly required company, server, and currency fields; discard login/account identifiers, account holder name, balances, equity, margin, and all credentials.
+- `terminal_info()` may provide terminal name, build, path, company, and connection status. The path must match the already-discovered running terminal; do not launch or attach to an unverified terminal.
+- `symbols_get()` can enumerate the terminal's symbol catalogue. Preserve exact names and inspect each returned specification without changing Market Watch selection.
+- The documented symbol fields include base, profit, and margin currencies. They do not provide a separate universally authoritative `quote_currency` field. Do not copy `currency_profit` into `quote_currency` or infer a pair from a six-character name; leave quote currency unknown unless a separately validated instrument classification supplies it.
+- Do not infer trading-session schedules from session activity counters. If the selected API does not expose a required session schedule, record it as unavailable and block calculations that depend on broker session boundaries.
+
 ## Symbol discovery and broker-specific naming
 
 - Enumerate the symbols available in the connected terminal/Market Watch and inspect each exact instrument specification when required.

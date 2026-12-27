@@ -1,0 +1,102 @@
+# Verification and implementation gap register
+
+This register separates verified foundation behavior from product capabilities that still need implementation or real-environment proof. A configured requirement, directory, protocol, mock test, or successful import is not evidence that a real MT5 capability works.
+
+## Baseline and status meanings
+
+- Baseline source commit: `e86bbfbf1eb282d5b9cb8102b5cbdcf504541248`.
+- Windows CI: [run 52108392990](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108392990), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
+- Current foundation test result: 49 passed on each Python version; 100.00% statement and branch coverage of the code currently present (136 statements, 44 branches, zero misses).
+- `PROVEN` means the exact stated test or workflow passed at the cited commit.
+- `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
+- `NOT IMPLEMENTED` means product code is absent.
+- `DEFERRED` means a candidate exists but has not passed architecture, dependency, security, and acceptance gates.
+- `BLOCKED` means required real-terminal or representative data evidence is unavailable.
+
+The 100% coverage result is only for the existing foundation source. It is not 100% product coverage, trading-analysis validation, or production readiness.
+
+## Proven foundation
+
+| ID | Area | Status | Evidence |
+|---|---|---|---|
+| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN | CI run 52108392990; all three matrix legs passed |
+| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN | Same CI run; each matrix leg passed |
+| INF-003 | Statement and branch coverage for current source | PROVEN | Same CI run; 100.00%, 136 statements and 44 branches per matrix leg |
+| INF-004 | pip-audit, Bandit, distribution build | PROVEN | Same CI run; security/build job passed |
+| DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connected state can retain unknown broker identity |
+| PORT-001 | Terminal observation port has only read methods | PROVEN at contract level | `tests/unit/test_terminal_observation.py` |
+| PORT-002 | Chart interaction port exposes only bounded chart actions | PROVEN at contract level | `tests/unit/test_terminal_observation.py` and `test_chart_interaction.py` |
+| GUI-001 | pywinauto, MSS, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52108392990 |
+
+## Terminal and broker discovery
+
+| ID | Required capability | Status | Required proof before acceptance |
+|---|---|---|---|
+| TERM-001 | Identify the already-running MT5 process, executable path, product/build, and exact window | NOT IMPLEMENTED | Windows integration test against a real terminal; reject similarly named unrelated processes and multiple-terminal ambiguity |
+| TERM-002 | Read connected state, broker company, trade server, and account currency | NOT LIVE-VERIFIED | Approved read-only adapter; compare each field with terminal/account UI; test disconnected, missing, and ambiguous account states |
+| TERM-003 | Enumerate the complete broker symbol catalogue and inspect exact symbol specifications | NOT IMPLEMENTED | Compare API catalogue count/names with terminal; include hidden/custom/non-FX symbols, suffixes, prefixes, disabled symbols, and incomplete metadata |
+| TERM-004 | Preserve base/profit/margin/quote currency distinctions | PARTIAL DOMAIN ONLY | API mapping tests; never infer quote currency from profit currency or symbol text; unknown values remain unknown |
+| TERM-005 | Capture trading-session schedules and broker timezone semantics | BLOCKED / RESEARCH REQUIRED | Verify whether the chosen read API exposes schedules, not merely session activity counters; otherwise do not compute session-boundary levels from guesses |
+| TERM-006 | Freshness, provenance, reconnect and terminal-switch handling | NOT IMPLEMENTED | Timestamped snapshots; stale-data, terminal-switch, reconnection, and identity-change tests |
+| TERM-007 | Official MetaTrader5 Python API compatibility | DEFERRED SIDECAR CANDIDATE | PyPI 5.0.6231 is MIT; published Windows wheels are CPython 3.13/3.14, not 3.15, and have no PyPI provenance attestation. A separately locked Python 3.14 sidecar needs IPC isolation, method allowlist, dependency/security review, and live MT5 acceptance. |
+
+### API-specific non-inference constraints
+
+The official Python API documents `terminal_info()`, `account_info()`, `symbols_get()`, and `symbol_info()`. The account tuple is broader than the product's needs and must be filtered before serialization. Login/account identifiers and balances must not enter the domain snapshot or logs. The documented symbol currency properties are base, profit, and margin; a separate authoritative quote-currency field is not documented. No conversion between these concepts is permitted without a separately proven instrument classification.
+
+## Chart observation and Windows interaction
+
+| ID | Required capability | Status | Required proof before acceptance |
+|---|---|---|---|
+| CHART-001 | Discover and verify the MT5 foreground process/window and active chart identity | NOT IMPLEMENTED | Real Windows UIA/Win32 inspection; distinguish terminal window from dialogs and other charts |
+| CHART-002 | Capture the exact chart viewport with symbol/timeframe/window provenance | PORT ONLY | Real MT5 screenshot capture; verify viewport bounds, monitor, DPI, occlusion, and identity |
+| CHART-003 | Reliably read visible symbol, timeframe, price/time axis labels | DEFERRED OCR | Benchmark candidate OCR engines on representative MT5 themes, fonts, zooms, languages, and DPI; report per-field error rates |
+| CHART-004 | Verify focus, tool activation, click/drag, cancellation and safe failure | PORT ONLY | End-to-end Windows interaction tests; force focus loss, modal dialogs, stale chart, reconnect, and wrong tool conditions |
+| CHART-005 | Recover from zoom, pan, resize, DPI, symbol, timeframe, and scale changes | NOT IMPLEMENTED | Invalidation tests prove old calibration cannot be reused |
+| CHART-006 | Capture and verify post-interaction screenshot | NOT LIVE-VERIFIED | Demonstrate a new screenshot after every gesture; visual detection must independently confirm result |
+
+## Chart geometry and drawing
+
+| ID | Required capability | Status | Required proof before acceptance |
+|---|---|---|---|
+| GEO-001 | Decimal price axis and linear/log transforms | REQUIREMENT ONLY | Unit/property tests, positive-only log domain, round-trip tolerances, extreme values |
+| GEO-002 | elapsed_time and bar_slots as separate time models | REQUIREMENT ONLY | Gap/weekend/session fixtures; forward/inverse mapping and bar-index alignment |
+| GEO-003 | Multi-point calibration and residual error | NOT IMPLEMENTED | Calibrate from independent axis/crosshair anchors; publish residuals and refuse extrapolation |
+| DRAW-001 | Drawing primitives, stable time/price anchors, constraints | NOT IMPLEMENTED | Geometry invariants and viewport/scale transformation tests |
+| DRAW-002 | Select, move, edit, save and restore drawings | NOT IMPLEMENTED | Interaction, persistence, lifecycle and recovery tests |
+| DRAW-003 | Tool choice based on analytical task/regime | NOT IMPLEMENTED | Deterministic regime fixtures and explicit abstention when evidence is insufficient |
+| DRAW-004 | Post-draw pixel/anchor verification and rollback | NOT IMPLEMENTED | Real MT5 acceptance test; compare intended and observed anchors within declared tolerances; undo/delete on mismatch |
+
+## Market data and analysis
+
+| ID | Required capability | Status | Required proof before acceptance |
+|---|---|---|---|
+| DATA-001 | Read OHLC/time/volume history from the connected local terminal | NOT IMPLEMENTED | Exact symbol/timeframe, timezone, ordering, gaps, duplicate bars, stale history and forming-candle tests |
+| MTF-001 | Align M1 through MN1 by broker-server timestamps | REQUIREMENT ONLY | Session-gap and daylight-saving fixtures; no simplistic timeframe-ratio assumptions |
+| MTF-002 | Confirm swings/BOS/CHoCH only when knowable | REQUIREMENT ONLY | Future-data perturbation tests and immutable event-time replay |
+| MKT-001 | Trend/range regime, HH/HL/LH/LL, equal highs/lows and sweeps | NOT IMPLEMENTED | Deterministic fixtures, independently reviewed definitions and causal tests |
+| SR-001 | Support/resistance and supply/demand zones with explainable strength | NOT IMPLEMENTED | Independent touch counting, rejection/recency/volatility/confluence evidence; no double counting |
+| TRADE-ANALYSIS-001 | Entry/SL/TP proposals and invalidation | NOT IMPLEMENTED | Tick-size/digits/quote-side tests, structural stop/target evidence, risk/reward assumptions, no-signal cases |
+| REPLAY-001 | Historical replay and out-of-sample validation | NOT IMPLEMENTED | Frozen datasets, no-look-ahead perturbation, regime-stratified error analysis, calibration and reproducibility |
+| CONF-001 | Confidence calibration and abstention | REQUIREMENT ONLY | Out-of-sample calibration, sample sizes/error bars, conflict handling and explicit no-signal behavior |
+
+## Security, runtime, and release
+
+| ID | Required capability | Status | Required proof before acceptance |
+|---|---|---|---|
+| SEC-001 | No automated order/position/account mutation | PROVEN AT CURRENT PORT BOUNDARY ONLY | Keep protocol allowlists; static scan and tests must reject order APIs if a MetaTrader package/sidecar is introduced |
+| SEC-002 | No credentials or account identifiers in domain, IPC, logs, or persistence | PARTIAL | Expand tests across all models, adapter payloads, subprocess arguments, logs and persistence |
+| SEC-003 | Local-only operation; no cloud vision or external market feed | ARCHITECTURE CONSTRAINT | Dependency audit, network-egress review and runtime integration tests |
+| PLAT-001 | Supported Windows editions/builds/architecture | NOT FULLY DECLARED | Define and test minimum Windows version, x64 architecture, monitor/DPI conditions and terminal build range |
+| REL-001 | Adapter lifecycle, timeouts, cancellation, thread affinity and shutdown | NOT IMPLEMENTED | Resource lifecycle tests, hung process, timeout, cancellation, restart and cleanup acceptance |
+
+## External component decisions
+
+- Selected and pinned: pywinauto (sole Windows input owner), MSS (local screenshot capture), and OpenCV headless (local image processing). Installation/import success is not real-terminal proof.
+- Deferred: OCR. No engine is selected until accuracy is measured on representative MT5 screenshots; Tesseract and RapidOCR remain candidates, not dependencies.
+- Deferred: official MetaTrader5 package in a local Python 3.14 sidecar. Do not add it to the main Python 3.15 runtime. Its API includes operations beyond the product's read-only scope, so a strict method allowlist and separate process boundary are mandatory.
+- Rejected for reuse: public trading strategy/indicator code with look-ahead risk, incompatible licenses, or no reuse license. No third-party strategy code has been copied into this repository.
+
+## Completion rule
+
+A row can move to `PROVEN` only when the exact code and tests exist, the exact commit is read back, relevant automated checks pass, and any real-terminal requirement has been exercised against a controlled Windows MT5 installation. Mock tests and CI without MT5 can prove deterministic adapter behavior, not broker/terminal compatibility. Never mark the project production-ready while a required product row remains unimplemented, blocked, or unproven.

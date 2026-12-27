@@ -20,7 +20,7 @@ No additional package is created for OCR, broker discovery, or chart control unt
 
 The application observes the running MetaTrader 5 desktop and its connected broker context. Screenshots are captured locally and processed locally. No web quote API, remote broker directory, cloud OCR/vision service, or external market-data source is permitted. Every observation carries terminal/window identity, symbol, timeframe, broker-server context, and timestamp where available.
 
-The official MetaTrader5 Python package is not imported by the main process because the currently published Windows wheels cover CPython 3.13 and 3.14 but not 3.15. A separately versioned local sidecar may be considered later only if UI inspection cannot reliably obtain a required specification; it must communicate over local IPC, expose read-only methods, and have its own Python compatibility and security tests.
+The official MetaTrader5 Python package is not imported by the main process: release 5.0.6231 has Windows wheels for CPython 3.13 and 3.14, but not 3.15. Its official APIs are the preferred candidate for authoritative broker/account/symbol metadata; the Windows UI adapter remains responsible for identifying the already-running terminal and chart interaction. A separately locked CPython 3.14 local sidecar is the proposed isolation boundary, but is not yet implemented or approved. It must receive only a verified terminal executable path, call `initialize(path)` without login parameters, expose a strict read-only allowlist over local IPC, filter account data before serialization, and reject every order/position/account-mutation operation. Its wheel has no published PyPI provenance attestation, which must be recorded in the supply-chain risk assessment.
 
 ## Human-style UI operation
 
@@ -34,4 +34,4 @@ The adapter verifies the foreground terminal process, active chart, exact symbol
 
 ## Compatibility and dependency policy
 
-Domain and application-port packages remain standard-library-only. The main application does not depend on the official MetaTrader5 binary wheel until CPython 3.15 support exists or a separately tested local sidecar is accepted.
+Domain and application-port packages remain standard-library-only. The main application does not depend on the official MetaTrader5 binary wheel. A sidecar is deferred until its independent lock, IPC/security contract, CI compatibility test, and live-terminal acceptance are complete.
