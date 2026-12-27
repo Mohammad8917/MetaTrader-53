@@ -27,9 +27,11 @@ Do not duplicate the normative requirement register in MT5-HUMAN-FOUNDATION.
 | `docs/verification/evidence_register.md` | Exact commit, environment, CI, security, coverage, and product-acceptance evidence |
 | `docs/verification/file_manifest.md` | Canonical file/package ownership inventory |
 | `src/metatrader/domain/market_data/terminal_context.py` | Validated broker, terminal, account-currency, and instrument metadata models |
+| `src/metatrader/adapters/metatrader/metadata_mapper.py` | Strict, allowlisted mapping of terminal/account/symbol metadata into domain models; no terminal I/O |
 | `src/metatrader/application/ports/terminal_observation.py` | Read-only terminal observation contract |
 | `src/metatrader/application/ports/chart_interaction.py` | Chart capture and bounded mouse/keyboard interaction contract |
 | `tests/unit/test_terminal_context.py` | Unit tests for terminal, broker, currency, and instrument invariants |
+| `tests/unit/test_metatrader_metadata_mapper.py` | Unit tests for safe mapping, unknown values, precision, and sensitive-field exclusion |
 | `tests/unit/test_chart_interaction.py` | Unit tests for chart capture and screen-coordinate contracts |
 | `tests/unit/test_terminal_observation.py` | Tests that terminal and chart ports expose only their bounded read-only/chart-interaction operations |
 

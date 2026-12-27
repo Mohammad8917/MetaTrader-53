@@ -22,9 +22,11 @@ def _normalize_currency(value: str | None, field_name: str) -> str | None:
     return normalized
 
 
-def _require_positive_decimal(value: Decimal, field_name: str) -> None:
-    if not isinstance(value, Decimal) or not value.is_finite() or value <= 0:
-        raise ValueError(f"{field_name} must be a finite positive Decimal")
+def _require_positive_decimal(value: Decimal | None, field_name: str) -> None:
+    if value is not None and (
+        not isinstance(value, Decimal) or not value.is_finite() or value <= 0
+    ):
+        raise ValueError(f"{field_name} must be a finite positive Decimal when available")
 
 
 def _require_aware_datetime(value: datetime, field_name: str) -> None:
@@ -86,18 +88,22 @@ class InstrumentDescriptor:
     quote_currency: str | None
     profit_currency: str | None
     margin_currency: str | None
-    digits: int
-    point: Decimal
-    tick_size: Decimal
-    contract_size: Decimal
+    digits: int | None
+    point: Decimal | None
+    tick_size: Decimal | None
+    contract_size: Decimal | None
     path: str | None = None
 
     def __post_init__(self) -> None:
         symbol = self.symbol.strip()
         if not symbol:
             raise ValueError("Instrument symbol must not be empty")
-        if not 0 <= self.digits <= 12:
-            raise ValueError("Instrument digits must be between 0 and 12")
+        if self.digits is not None and (
+            not isinstance(self.digits, int)
+            or isinstance(self.digits, bool)
+            or not 0 <= self.digits <= 12
+        ):
+            raise ValueError("Instrument digits must be between 0 and 12 when available")
         for field_name in ("point", "tick_size", "contract_size"):
             _require_positive_decimal(getattr(self, field_name), field_name)
         object.__setattr__(self, "symbol", symbol)

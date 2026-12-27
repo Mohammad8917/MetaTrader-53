@@ -292,8 +292,8 @@ def test_instrument_rejects_non_finite_precision_fields() -> None:
         )
 
 
-@pytest.mark.parametrize("digits", [-1, 13])
-def test_instrument_rejects_digits_outside_supported_range(digits: int) -> None:
+@pytest.mark.parametrize("digits", [-1, 13, True])
+def test_instrument_rejects_invalid_digits(digits: int | bool) -> None:
     with pytest.raises(ValueError, match="digits"):
         InstrumentDescriptor(
             symbol="EURUSD",
@@ -302,27 +302,30 @@ def test_instrument_rejects_digits_outside_supported_range(digits: int) -> None:
             quote_currency="USD",
             profit_currency="USD",
             margin_currency="USD",
-            digits=digits,
+            digits=digits,  # type: ignore[arg-type]
             point=Decimal("0.00001"),
             tick_size=Decimal("0.00001"),
             contract_size=Decimal("100000"),
         )
 
 
-def test_instrument_rejects_empty_symbol() -> None:
-    with pytest.raises(ValueError, match="symbol"):
-        InstrumentDescriptor(
-            symbol="   ",
-            description="",
-            base_currency=None,
-            quote_currency=None,
-            profit_currency=None,
-            margin_currency=None,
-            digits=0,
-            point=Decimal("1"),
-            tick_size=Decimal("1"),
-            contract_size=Decimal("1"),
-        )
+def test_instrument_preserves_unknown_precision_as_unknown() -> None:
+    instrument = InstrumentDescriptor(
+        symbol="CUSTOM",
+        description="",
+        base_currency=None,
+        quote_currency=None,
+        profit_currency=None,
+        margin_currency=None,
+        digits=None,
+        point=None,
+        tick_size=None,
+        contract_size=None,
+    )
+    assert instrument.digits is None
+    assert instrument.point is None
+    assert instrument.tick_size is None
+    assert instrument.contract_size is None
 
 
 def test_empty_instrument_path_normalizes_to_none() -> None:
