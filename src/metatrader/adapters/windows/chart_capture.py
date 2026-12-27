@@ -137,7 +137,7 @@ class WindowsChartCaptureAdapter:
                 from mss import MSS
                 from mss.tools import to_png
                 from pywinauto import Application  # type: ignore[import-untyped]
-                from pywinauto.application import ProcessNotFoundError
+                from pywinauto.application import ProcessNotFoundError  # type: ignore[import-untyped]
             except ImportError as exc:
                 raise ChartCaptureError(
                     "Windows chart capture requires the optional desktop dependencies"
