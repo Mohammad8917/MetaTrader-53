@@ -74,9 +74,7 @@ class _Region(Protocol):
 
 
 class _RegionFactory(Protocol):
-    def __call__(
-        self, *, left: int, top: int, width: int, height: int
-    ) -> _Region: ...
+    def __call__(self, *, left: int, top: int, width: int, height: int) -> _Region: ...
 
 
 class _Screenshot(Protocol):
