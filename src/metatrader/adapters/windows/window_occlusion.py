@@ -40,7 +40,7 @@ class _WindowApi(Protocol):
     def get_window_bounds(self, handle: int) -> tuple[int, int, int, int] | None: ...
 
 
-class _Ctypes_WindowApi:
+class _CtypesWindowApi:
     def __init__(self) -> None:
         if sys.platform != "win32":
             raise OSError("Windows window inspection is unavailable on this platform")
@@ -136,7 +136,7 @@ class WindowOcclusionProbe:
 
     def __call__(self, target_handle: int, viewport: ScreenRect) -> bool:
         try:
-            api = self._api if self._api is not None else _Ctypes_WindowApi()
+            api = self._api if self._api is not None else _CtypesWindowApi()
             if target_handle <= 0 or not api.is_window(target_handle):
                 return False
 
