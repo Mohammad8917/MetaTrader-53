@@ -4,30 +4,32 @@ This register separates verified foundation behavior from product capabilities t
 
 ## Baseline and status meanings
 
-- Baseline source commit: `a048941f774ee479554d3b94760f9cf1e8fd8c2c`.
-- Windows CI: [run 52109868137](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109868137), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
-- Current foundation test result: 81 passed on each Python version; 100.00% statement and branch coverage of the code currently present (218 statements, 84 branches, zero misses).
+- Candidate source commit: `f055a986dcbbd8e3715151e44c1e864b6fbf5577` on `upgrade/windows-chart-capture-mainline`; PR [#4](https://github.com/Mohammad8917/MetaTrader-53/pull/4) remains open and unmerged.
+- Main branch baseline remains `7b0b51a48e8ff3679e17dffe80da89b80e9808d4`; none of these candidate changes are on `main`.
+- Windows CI: [run 52184835834](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835834), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
+- Candidate test result: 220 passed on each Python version; 100.00% statement and branch coverage (749 statements, 298 branches, zero misses).
+- CodeQL run [52184835822](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835822) was still in progress when this candidate evidence was recorded; do not treat it as passed until its exact-commit conclusion is successful.
 - `PROVEN` means the exact stated test or workflow passed at the cited commit.
 - `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
 - `NOT IMPLEMENTED` means product code is absent.
 - `DEFERRED` means a candidate exists but has not passed architecture, dependency, security, and acceptance gates.
 - `BLOCKED` means required real-terminal or representative data evidence is unavailable.
 
-The 100% coverage result is only for the existing foundation and pure metadata-mapping code. It is not 100% product coverage, trading-analysis validation, or production readiness.
+The 100% coverage result applies only to the exact candidate source and deterministic adapter/unit tests. It is not live MT5 proof, complete product coverage, trading-analysis validation, or production readiness.
 
 ## Proven foundation
 
 | ID | Area | Status | Evidence |
 |---|---|---|---|
-| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN | CI run 52109868137; all three matrix legs passed |
-| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN | Same CI run; each matrix leg passed |
-| INF-003 | Statement and branch coverage for current source | PROVEN | Same CI run; 100.00%, 218 statements and 84 branches per matrix leg |
-| INF-004 | pip-audit, Bandit, distribution build | PROVEN | Same CI run; security/build job passed |
+| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN for candidate commit | CI run 52184835834; all three matrix legs passed |
+| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN for candidate commit | CI run 52184835834; each matrix leg passed |
+| INF-003 | Statement and branch coverage for candidate source | PROVEN | CI run 52184835834; 100.00%, 749 statements and 298 branches per matrix leg |
+| INF-004 | pip-audit, Bandit, distribution build | PROVEN for candidate commit | CI run 52184835834; security/build job passed |
 | DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connection state is tri-state; disconnected/unknown cannot claim account data or instruments; precision can remain unknown |
 | MAP-001 | Pure mapping of already-extracted MT5 metadata into domain models | PROVEN with deterministic fixtures only | `metadata_mapper.py`, 100% coverage, tests for exact symbol identity, currencies, precision, missing data and sensitive-field exclusion |
 | PORT-001 | Terminal observation port has only read methods | PROVEN at contract level | `tests/unit/test_terminal_observation.py` |
 | PORT-002 | Chart interaction port exposes only bounded chart actions | PROVEN at contract level | `tests/unit/test_terminal_observation.py` and `test_chart_interaction.py` |
-| GUI-001 | pywinauto, MSS, NumPy, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | Candidate CI run 52184240021; actual `mss.tools.to_png` output is also decoded in a unit test; no live MT5 capture is implied |
+| GUI-001 | pywinauto, MSS, NumPy, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52184835834; actual `mss.tools.to_png` output is also decoded in a unit test; no live MT5 capture is implied |
 
 ## Terminal and broker discovery
 
@@ -50,7 +52,7 @@ The official Python API documents `terminal_info()`, `account_info()`, `symbols_
 | ID | Required capability | Status | Required proof before acceptance |
 |---|---|---|---|
 | CHART-001 | Discover and verify the MT5 process/window and visible chart identity | IMPLEMENTED / NOT LIVE-VERIFIED | Adapter connects only to an already-running executable-scoped terminal, uses UIA discovery, unique visible, non-minimized main-window selection, chart-title parsing, and fail-closed ambiguity handling. It never launches or changes terminal/window state during observation. The user's live diagnostic confirmed the current terminal's UIA chart identity and stable bounds; run the committed adapter against MT5 before marking PROVEN. Conservative top-level Z-order and UIA child-overlay checks are now implemented and unit-tested; live MT5 verification remains open |
-| CHART-002 | Capture a single chart workspace with unambiguous symbol/timeframe provenance | IMPLEMENTED / NOT LIVE-VERIFIED | Adapter captures the UIA Workspace pane only when exactly one visible chart identity exists; multi-chart workspaces fail closed even if one chart is focused. It revalidates identity and Workspace geometry after capture and checks MSS dimensions, PNG IHDR metadata, chunk ordering and CRCs, and OpenCV-decoded dimensions/channel shape. This prevents a composite Workspace screenshot from being mislabeled as one focused chart. pixel-perfect occlusion proof, application-manifest DPI integration, plot-area extraction, and live MT5 acceptance remain open; the adapter accepts negative virtual-desktop origins only when the Workspace rectangle is contained in exactly one reported physical monitor; execute and visually inspect the exact adapter capture before marking PROVEN |
+| CHART-002 | Capture a single chart workspace with unambiguous symbol/timeframe provenance | IMPLEMENTED / NOT LIVE-VERIFIED | Adapter captures the UIA Workspace pane only when exactly one visible chart identity exists; multi-chart workspaces fail closed even if one chart is focused. It revalidates identity and Workspace geometry after capture and checks MSS dimensions, PNG IHDR metadata, chunk ordering and CRCs, and OpenCV-decoded dimensions/channel shape. It returns `capture_scope="workspace"`; `viewport` is the Workspace capture rectangle, not the plot-area rectangle. This prevents a composite Workspace screenshot from being mislabeled as one focused chart. Pixel-perfect occlusion proof, application-manifest DPI integration, plot-area extraction, and live MT5 acceptance remain open; the adapter accepts negative virtual-desktop origins only when the Workspace rectangle is contained in exactly one reported physical monitor; execute and visually inspect the exact adapter capture before marking PROVEN |
 | CHART-003 | Reliably read visible symbol, timeframe, price/time axis labels | DEFERRED OCR | Benchmark candidate OCR engines on representative MT5 themes, fonts, zooms, languages, and DPI; report per-field error rates |
 | CHART-004 | Verify focus, tool activation, click/drag, cancellation and safe failure | PORT ONLY | End-to-end Windows interaction tests; force focus loss, modal dialogs, stale chart, reconnect, and wrong tool conditions |
 | CHART-005 | Recover from zoom, pan, resize, DPI, symbol, timeframe, and scale changes | NOT IMPLEMENTED | Per-Monitor V2 is a capture precondition; package-manifest/bootstrap integration and invalidation tests must prove old calibration cannot be reused after every geometry or DPI change |
