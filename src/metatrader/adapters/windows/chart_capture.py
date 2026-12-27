@@ -64,9 +64,7 @@ class _Application(Protocol):
     def windows(self) -> list[_Window]: ...
 
 
-_WindowPlacement = tuple[
-    int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]
-]
+_WindowPlacement = tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]]
 
 
 class _WindowPlacementApi(Protocol):
@@ -280,9 +278,7 @@ class WindowsChartCaptureAdapter:
             raise ChartCaptureError("Unable to capture the active MetaTrader chart") from exc
 
     @staticmethod
-    def _find_main_window(
-        windows: list[_Window], window_api: _WindowPlacementApi
-    ) -> _Window:
+    def _find_main_window(windows: list[_Window], window_api: _WindowPlacementApi) -> _Window:
         matches = [
             window
             for window in windows
