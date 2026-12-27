@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     from pathlib import Path
 
-import metatrader.adapters.windows.chart_capture as chart_capture_module
 import pytest
 
+import metatrader.adapters.windows.chart_capture as chart_capture_module
 from metatrader.adapters.windows.chart_capture import (
     ChartCaptureError,
     WindowsChartCaptureAdapter,
