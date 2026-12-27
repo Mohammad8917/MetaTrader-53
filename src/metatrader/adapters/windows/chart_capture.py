@@ -232,9 +232,7 @@ class WindowsChartCaptureAdapter:
                     cmd_line=str(self._terminal_path),
                     timeout=self._timeout_seconds,
                 )
-            main_window = self._find_main_window(
-                application.windows(), self._window_placement_api
-            )
+            main_window = self._find_main_window(application.windows(), self._window_placement_api)
             with self._temporarily_maximized(main_window):
                 chart_window, identity = self._find_active_chart(main_window)
                 rectangle = chart_window.rectangle()
