@@ -1,11 +1,11 @@
-# Adapted from QuantConnect Lean PivotPointsHighLow.cs.
-# Copyright 2014 QuantConnect Corporation.
-# Modified for this project: immutable Decimal-based streaming values;
-# confirmation occurs only after the configured right-side bars arrive.
-# Licensed under Apache-2.0; see licenses/Apache-2.0.txt.
+# Adapted from ta4j/ta4j FractalDetectionHelper and RecentFractalSwing indicators.
+# Upstream source: https://github.com/ta4j/ta4j
+# Reviewed at commit f56c651c2c369ca920c844e51321bd7990009ac9.
+# SPDX-License-Identifier: MIT. See licenses/MIT-ta4j.txt and the third-party notices.
 
 from __future__ import annotations
 
+import sys
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,11 +13,12 @@ from decimal import Decimal
 from typing import Literal
 
 PivotKind = Literal["high", "low"]
+_PriceField = Literal["high", "low"]
 
 
 @dataclass(frozen=True, slots=True)
 class OHLCBar:
-    """Immutable OHLC values; timestamp is the bar-close time."""
+    """Immutable OHLC values; timestamp is the completed bar's close time."""
 
     timestamp: datetime
     open: Decimal
@@ -82,22 +83,57 @@ class ConfirmedPivot:
 
 
 class ConfirmedPivotDetector:
-    """Causal symmetric-window pivots; a candidate is emitted after right bars arrive."""
+    """Causal fractal pivots with asymmetric windows and deterministic plateau handling.
 
-    __slots__ = ("_bars_seen", "_last_timestamp", "_radius", "_strict", "_window")
+    A pivot is emitted only on the completed bar that supplies the final required
+    right-side observation. Equal-price plateaus are represented by their earlier
+    midpoint when the plateau length is permitted; oversized plateaus are rejected.
+    """
 
-    def __init__(self, surrounding_bars: int, *, strict: bool = True) -> None:
+    __slots__ = (
+        "_allowed_equal_bars",
+        "_bars_seen",
+        "_last_timestamp",
+        "_preceding_bars",
+        "_following_bars",
+        "_window",
+    )
+
+    def __init__(
+        self,
+        preceding_bars: int,
+        following_bars: int | None = None,
+        *,
+        allowed_equal_bars: int = 0,
+    ) -> None:
         if (
-            not isinstance(surrounding_bars, int)
-            or isinstance(surrounding_bars, bool)
-            or surrounding_bars < 1
+            not isinstance(preceding_bars, int)
+            or isinstance(preceding_bars, bool)
+            or preceding_bars < 1
         ):
-            raise ValueError("surrounding_bars must be a positive integer")
-        if not isinstance(strict, bool):
-            raise TypeError("strict must be a boolean")
-        self._radius = surrounding_bars
-        self._strict = strict
-        self._window: deque[tuple[int, OHLCBar]] = deque(maxlen=2 * surrounding_bars + 1)
+            raise ValueError("preceding_bars must be a positive integer")
+        resolved_following = preceding_bars if following_bars is None else following_bars
+        if (
+            not isinstance(resolved_following, int)
+            or isinstance(resolved_following, bool)
+            or resolved_following < 1
+        ):
+            raise ValueError("following_bars must be a positive integer")
+        if (
+            not isinstance(allowed_equal_bars, int)
+            or isinstance(allowed_equal_bars, bool)
+            or allowed_equal_bars < 0
+        ):
+            raise ValueError("allowed_equal_bars must be a non-negative integer")
+
+        window_size = preceding_bars + resolved_following + allowed_equal_bars + 1
+        if window_size > sys.maxsize:
+            raise ValueError("combined confirmation window exceeds the platform limit")
+
+        self._preceding_bars = preceding_bars
+        self._following_bars = resolved_following
+        self._allowed_equal_bars = allowed_equal_bars
+        self._window: deque[tuple[int, OHLCBar]] = deque(maxlen=window_size)
         self._bars_seen = 0
         self._last_timestamp: datetime | None = None
 
@@ -107,7 +143,20 @@ class ConfirmedPivotDetector:
 
     @property
     def confirmation_lag(self) -> int:
-        return self._radius
+        """Minimum number of completed bars required after a plateau ends."""
+        return self._following_bars
+
+    @property
+    def preceding_bars(self) -> int:
+        return self._preceding_bars
+
+    @property
+    def following_bars(self) -> int:
+        return self._following_bars
+
+    @property
+    def allowed_equal_bars(self) -> int:
+        return self._allowed_equal_bars
 
     def update(self, bar: OHLCBar) -> tuple[ConfirmedPivot, ...]:
         if not isinstance(bar, OHLCBar):
@@ -125,29 +174,62 @@ class ConfirmedPivotDetector:
             return ()
 
         window = tuple(self._window)
-        pivot_index, pivot_bar = window[self._radius]
-        others = tuple(item for idx, item in window if idx != pivot_index)
-        if self._strict:
-            is_high = all(item.high < pivot_bar.high for item in others)
-            is_low = all(item.low > pivot_bar.low for item in others)
-        else:
-            is_high = all(item.high <= pivot_bar.high for item in others)
-            is_low = all(item.low >= pivot_bar.low for item in others)
-
         found: list[ConfirmedPivot] = []
-        if is_high:
-            found.append(
-                ConfirmedPivot(
-                    "high", pivot_bar.timestamp, pivot_bar.high, bar.timestamp, pivot_index, index
-                )
-            )
-        if is_low:
-            found.append(
-                ConfirmedPivot(
-                    "low", pivot_bar.timestamp, pivot_bar.low, bar.timestamp, pivot_index, index
-                )
-            )
+        high = self._find_confirmed_pivot(window, "high", "high")
+        low = self._find_confirmed_pivot(window, "low", "low")
+        if high is not None:
+            found.append(high)
+        if low is not None:
+            found.append(low)
         return tuple(found)
+
+    def _find_confirmed_pivot(
+        self,
+        window: tuple[tuple[int, OHLCBar], ...],
+        kind: PivotKind,
+        field: _PriceField,
+    ) -> ConfirmedPivot | None:
+        plateau_end = len(window) - 1 - self._following_bars
+        pivot_price = getattr(window[plateau_end][1], field)
+        plateau_start = plateau_end
+        equal_bars = 0
+
+        while plateau_start > 0:
+            previous_price = getattr(window[plateau_start - 1][1], field)
+            if previous_price != pivot_price:
+                break
+            equal_bars += 1
+            if equal_bars > self._allowed_equal_bars:
+                return None
+            plateau_start -= 1
+
+        plateau_length = plateau_end - plateau_start + 1
+        is_high = kind == "high"
+        for offset in range(plateau_start - self._preceding_bars, plateau_start):
+            comparison = getattr(window[offset][1], field)
+            if (is_high and comparison >= pivot_price) or (
+                not is_high and comparison <= pivot_price
+            ):
+                return None
+
+        for offset in range(plateau_end + 1, len(window)):
+            comparison = getattr(window[offset][1], field)
+            if (is_high and comparison >= pivot_price) or (
+                not is_high and comparison <= pivot_price
+            ):
+                return None
+
+        canonical_offset = plateau_start + (plateau_length - 1) // 2
+        pivot_index, pivot_bar = window[canonical_offset]
+        confirmation_index, confirmation_bar = window[-1]
+        return ConfirmedPivot(
+            kind=kind,
+            timestamp=pivot_bar.timestamp,
+            price=pivot_price,
+            confirmation_timestamp=confirmation_bar.timestamp,
+            pivot_index=pivot_index,
+            confirmation_index=confirmation_index,
+        )
 
     def reset(self) -> None:
         self._window.clear()
