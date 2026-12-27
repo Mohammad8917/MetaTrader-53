@@ -183,6 +183,7 @@ def test_confirmed_pivot_event_is_not_rewritten_by_later_bars() -> None:
     assert confirmed == first[0]
     assert (confirmed.pivot_index, confirmed.confirmation_index) == (1, 2)
 
+
 def test_candidate_must_dominate_both_preceding_and_following_bars() -> None:
     cases = (
         (
