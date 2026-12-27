@@ -5,9 +5,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
-from types import TracebackType
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from types import TracebackType
 
 from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
 
@@ -142,13 +144,13 @@ class WindowsChartCaptureAdapter:
                 ) from exc
 
             if application_factory is None:
-                application_factory = cast(_ApplicationFactory, Application)
+                application_factory = cast("_ApplicationFactory", Application)
             if screen_factory is None:
-                screen_factory = cast(_ScreenFactory, MSS)
+                screen_factory = cast("_ScreenFactory", MSS)
             if png_encoder is None:
-                png_encoder = cast(_PngEncoder, to_png)
+                png_encoder = cast("_PngEncoder", to_png)
             if region_factory is None:
-                region_factory = cast(_RegionFactory, Region)
+                region_factory = cast("_RegionFactory", Region)
 
         self._application_factory = application_factory
         self._screen_factory = screen_factory
