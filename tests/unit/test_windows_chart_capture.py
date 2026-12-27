@@ -4,6 +4,7 @@ import builtins
 import struct
 import zlib
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -424,9 +425,11 @@ def test_capture_chart_rejects_concurrent_capture_transaction(
 ) -> None:
     adapter, _, screen = make_adapter(tmp_path)
 
-    with chart_capture_module._CAPTURE_LOCK:
-        with pytest.raises(ChartCaptureError, match="already in progress"):
-            adapter.capture_chart()
+    with chart_capture_module._CAPTURE_LOCK, pytest.raises(
+        ChartCaptureError,
+        match="already in progress",
+    ):
+        adapter.capture_chart()
 
     assert screen.region is None
 

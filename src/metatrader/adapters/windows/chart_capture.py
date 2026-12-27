@@ -8,9 +8,9 @@ import struct
 import sys
 import time
 import zlib
-from threading import Lock
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from threading import Lock
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
