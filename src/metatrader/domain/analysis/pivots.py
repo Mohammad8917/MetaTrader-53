@@ -48,8 +48,11 @@ class ConfirmedPivotDetector:
     __slots__ = ("_radius", "_strict", "_window", "_bars_seen", "_last_timestamp")
 
     def __init__(self, surrounding_bars: int, *, strict: bool = True) -> None:
-        if (not isinstance(surrounding_bars, int) or isinstance(surrounding_bars, bool)
-                or surrounding_bars < 1):
+        if (
+            not isinstance(surrounding_bars, int)
+            or isinstance(surrounding_bars, bool)
+            or surrounding_bars < 1
+        ):
             raise ValueError("surrounding_bars must be a positive integer")
         if not isinstance(strict, bool):
             raise TypeError("strict must be a boolean")
@@ -92,11 +95,17 @@ class ConfirmedPivotDetector:
 
         found: list[ConfirmedPivot] = []
         if is_high:
-            found.append(ConfirmedPivot("high", pivot_bar.timestamp, pivot_bar.high,
-                                        bar.timestamp, pivot_index, index))
+            found.append(
+                ConfirmedPivot(
+                    "high", pivot_bar.timestamp, pivot_bar.high, bar.timestamp, pivot_index, index
+                )
+            )
         if is_low:
-            found.append(ConfirmedPivot("low", pivot_bar.timestamp, pivot_bar.low,
-                                        bar.timestamp, pivot_index, index))
+            found.append(
+                ConfirmedPivot(
+                    "low", pivot_bar.timestamp, pivot_bar.low, bar.timestamp, pivot_index, index
+                )
+            )
         return tuple(found)
 
     def reset(self) -> None:

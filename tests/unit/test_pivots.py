@@ -10,19 +10,23 @@ BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def bar(index: int, high: str, low: str) -> OHLCBar:
-    return OHLCBar(BASE + timedelta(minutes=index), Decimal("10"),
-                   Decimal(high), Decimal(low), Decimal("10"))
+    return OHLCBar(
+        BASE + timedelta(minutes=index), Decimal("10"), Decimal(high), Decimal(low), Decimal("10")
+    )
 
 
 def test_pivot_is_not_emitted_until_right_side_bars_arrive() -> None:
     detector = ConfirmedPivotDetector(2)
-    bars = [bar(0, "11", "9"), bar(1, "12", "8"), bar(2, "20", "10"),
-            bar(3, "13", "8")]
+    bars = [bar(0, "11", "9"), bar(1, "12", "8"), bar(2, "20", "10"), bar(3, "13", "8")]
     assert all(detector.update(item) == () for item in bars)
     result = detector.update(bar(4, "12", "9"))
     assert len(result) == 1
-    assert (result[0].kind, result[0].price, result[0].pivot_index,
-            result[0].confirmation_index) == ("high", Decimal("20"), 2, 4)
+    assert (
+        result[0].kind,
+        result[0].price,
+        result[0].pivot_index,
+        result[0].confirmation_index,
+    ) == ("high", Decimal("20"), 2, 4)
     assert result[0].timestamp == bars[2].timestamp
     assert result[0].confirmation_timestamp == BASE + timedelta(minutes=4)
 
@@ -54,10 +58,12 @@ def test_strict_and_relaxed_equal_high_and_low() -> None:
     high_results = []
     low_results = []
     for i, hi, lo in ((0, "12", "5"), (1, "15", "2"), (2, "15", "2")):
-        high_results.append((strict_high.update(bar(i, hi, "4")),
-                             relaxed_high.update(bar(i, hi, "4"))))
-        low_results.append((strict_low.update(bar(i, "16", lo)),
-                            relaxed_low.update(bar(i, "16", lo))))
+        high_results.append(
+            (strict_high.update(bar(i, hi, "4")), relaxed_high.update(bar(i, hi, "4")))
+        )
+        low_results.append(
+            (strict_low.update(bar(i, "16", lo)), relaxed_low.update(bar(i, "16", lo)))
+        )
     assert not any(p.kind == "high" for p in high_results[-1][0])
     assert any(p.kind == "high" for p in high_results[-1][1])
     assert not any(p.kind == "low" for p in low_results[-1][0])
@@ -79,8 +85,7 @@ def test_bar_validation() -> None:
     with pytest.raises(TypeError, match="datetime"):
         OHLCBar("bad", Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"))  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="timezone-aware"):
-        OHLCBar(datetime(2026, 1, 1), Decimal("1"), Decimal("2"),
-                Decimal("0"), Decimal("1"))
+        OHLCBar(datetime(2026, 1, 1), Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"))
     with pytest.raises(TypeError, match="Decimal"):
         OHLCBar(BASE, 1, Decimal("2"), Decimal("0"), Decimal("1"))  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="finite"):
