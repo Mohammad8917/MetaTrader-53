@@ -606,7 +606,7 @@ def test_capture_chart_restores_original_window_placement(
     tmp_path: Path, show_command: int
 ) -> None:
     adapter, _, _ = make_adapter(tmp_path)
-    api = adapter._window_placement_api
+    api = cast("FakeWindowPlacementApi", adapter._window_placement_api)
     original = (
         0,
         show_command,
@@ -629,7 +629,7 @@ def test_capture_chart_restores_window_placement_when_capture_fails(
     tmp_path: Path,
 ) -> None:
     adapter, _, screen = make_adapter(tmp_path)
-    api = adapter._window_placement_api
+    api = cast("FakeWindowPlacementApi", adapter._window_placement_api)
     original = api.get_window_placement(101)
 
     def fail_grab(_: FakeRegion) -> FakeScreenshot:
