@@ -275,7 +275,6 @@ def test_candidate_must_dominate_both_preceding_and_following_bars() -> None:
         assert not any(event.kind == kind and event.pivot_index == 1 for event in events)
 
 
-
 def test_plateau_without_enough_preceding_history_is_rejected() -> None:
     detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=1)
     events = []
