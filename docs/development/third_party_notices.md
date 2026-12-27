@@ -20,9 +20,10 @@ No source code from these projects is vendored into this repository. They are co
 |---|---:|---|---|
 | `pywinauto` | 0.6.9 | BSD-3-Clause | Windows window/control discovery and mouse/keyboard input |
 | `mss` | 10.2.0 | MIT | Local screen capture |
+| `numpy` | 2.5.5 | BSD-3-Clause plus vendored component notices | Byte-buffer array passed to OpenCV image decoding |
 | `opencv-python-headless` | 5.1.0.95 | Apache-2.0; bundled third-party notices apply | Local chart-image processing without a second GUI stack |
 
-The OpenCV wheel contains third-party components, including FFmpeg under LGPLv2.1; the package's `LICENSE-3RD-PARTY.txt` and wheel metadata remain authoritative. Distribution packaging must preserve dependency license notices. The pywinauto BSD-3-Clause and MSS MIT license texts are supplied by their installed distributions.
+The OpenCV wheel contains third-party components, including FFmpeg under LGPLv2.1; the package's `LICENSE-3RD-PARTY.txt` and wheel metadata remain authoritative. The NumPy wheel metadata records BSD-3-Clause, 0BSD, MIT, Zlib, and CC0-1.0 license material; Windows wheels also bundle OpenBLAS (BSD-3-Clause) and libgfortran (GPL-3.0-with-GCC-exception-3.1). Preserve complete installed-wheel license notices during distribution. NumPy is used only as the byte-buffer bridge for OpenCV decoding, not for market calculations. The pywinauto BSD-3-Clause and MSS MIT license texts are supplied by their installed distributions.
 
 The optional dependency set must pass Windows CI installation/import checks on CPython 3.13, 3.14, and 3.15. A successful import does not prove correct interaction with every broker terminal theme, display scaling mode, or MT5 build. The application-specific UI acceptance suite remains required.
 

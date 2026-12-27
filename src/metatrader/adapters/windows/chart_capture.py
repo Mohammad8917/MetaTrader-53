@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import ctypes
 import math
+import struct
 import sys
 import time
+import zlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol, cast
@@ -39,7 +41,95 @@ def _is_per_monitor_v2_dpi_aware() -> bool:
 
 
 class ChartCaptureError(RuntimeError):
-    """Raised when a trustworthy chart screenshot cannot be produced."""
+    """Raised when a valid chart capture cannot be produced."""
+
+
+def _validate_png_image(
+    image_png: bytes, expected_width: int, expected_height: int
+) -> bool:
+    if not image_png.startswith(_PNG_SIGNATURE) or len(image_png) < 33:
+        return False
+    if (
+        struct.unpack_from(">I", image_png, 8)[0] != 13
+        or image_png[12:16] != b"IHDR"
+    ):
+        return False
+
+    width, height = struct.unpack_from(">II", image_png, 16)
+    if (
+        width != expected_width
+        or height != expected_height
+        or image_png[24:29] != b"\x08\x02\x00\x00\x00"
+    ):
+        return False
+
+    offset = 8
+    chunk_index = 0
+    idat_seen = False
+    idat_closed = False
+    iend_seen = False
+    while offset < len(image_png):
+        if len(image_png) - offset < 12:
+            return False
+        chunk_length = struct.unpack_from(">I", image_png, offset)[0]
+        chunk_type = image_png[offset + 4 : offset + 8]
+        data_end = offset + 8 + chunk_length
+        chunk_end = data_end + 4
+        if chunk_end > len(image_png):
+            return False
+        stored_crc = struct.unpack_from(">I", image_png, data_end)[0]
+        actual_crc = zlib.crc32(image_png[offset + 4 : data_end]) & 0xFFFFFFFF
+        if stored_crc != actual_crc:
+            return False
+
+        if chunk_index == 0:
+            if chunk_type != b"IHDR" or chunk_length != 13:
+                return False
+        elif chunk_type == b"IHDR":
+            return False
+
+        if chunk_type == b"IDAT":
+            if idat_closed:
+                return False
+            idat_seen = True
+        elif idat_seen and chunk_type != b"IEND":
+            idat_closed = True
+
+        if chunk_type == b"IEND":
+            if chunk_length != 0 or not idat_seen or chunk_end != len(image_png):
+                return False
+            iend_seen = True
+            break
+
+        offset = chunk_end
+        chunk_index += 1
+
+    if not iend_seen:
+        return False
+
+    try:
+        import cv2
+        import numpy as np
+    except ImportError as exc:
+        raise ChartCaptureError(
+            "PNG validation requires the locked OpenCV and NumPy desktop dependencies"
+        ) from exc
+
+    try:
+        decoded = cv2.imdecode(
+            np.frombuffer(image_png, dtype=np.uint8),
+            cv2.IMREAD_UNCHANGED,
+        )
+    except cv2.error:
+        return False
+    if decoded is None or decoded.size == 0:
+        return False
+    return (
+        decoded.ndim == 3
+        and decoded.shape[2] == 3
+        and decoded.shape[1] == expected_width
+        and decoded.shape[0] == expected_height
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,8 +339,10 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError(
                     "Chart workspace geometry changed during capture; discarding the image"
                 )
-            if not image_png.startswith(_PNG_SIGNATURE):
-                raise ChartCaptureError("MSS image encoder did not return valid PNG data")
+            if not _validate_png_image(image_png, viewport.width, viewport.height):
+                raise ChartCaptureError(
+                    "Captured image is not a valid RGB PNG with matching dimensions"
+                )
 
             return ChartCapture(
                 image_png=image_png,

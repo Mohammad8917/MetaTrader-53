@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import builtins
+import struct
+import zlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -8,6 +10,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 
 import metatrader.adapters.windows.chart_capture as chart_capture_module
@@ -127,6 +131,15 @@ class FakeApplication:
         return self._windows
 
 
+def _make_png(width: int, height: int, *, grayscale: bool = False) -> bytes:
+    shape = (height, width) if grayscale else (height, width, 3)
+    image = np.zeros(shape, dtype=np.uint8)
+    success, encoded = cv2.imencode(".png", image)
+    if not success:
+        raise RuntimeError("OpenCV could not encode the test PNG fixture")
+    return encoded.tobytes()
+
+
 class FakeWin32Function:
     def __init__(self, result: object) -> None:
         self.result = result
@@ -179,7 +192,7 @@ def make_adapter(
     main_windows: list[FakeWindow] | None = None,
     screenshot: FakeScreenshot = FakeScreenshot(b"rgb", FakeSize(1366, 360)),
     workspace_rectangle: FakeRectangle = FakeRectangle(0, 74, 1366, 434),
-    png: bytes = b"\x89PNG\r\n\x1a\nencoded-image",
+    png: bytes | None = None,
     screen: FakeScreen | None = None,
     monitors: list[dict[str, int]] | None = None,
     dpi_awareness_probe: Callable[[], bool] | None = None,
@@ -206,6 +219,11 @@ def make_adapter(
     application = FakeApplication(selected_main_windows)
     application.connect_error = connect_error
     capture_screen = screen or FakeScreen(screenshot, monitors)
+    png_bytes = (
+        png
+        if png is not None
+        else _make_png(screenshot.size.width, screenshot.size.height)
+    )
 
     def application_factory(*, backend: str) -> FakeApplication:
         assert backend == "uia"
@@ -217,7 +235,7 @@ def make_adapter(
     def png_encoder(rgb: bytes, size: FakeSize) -> bytes:
         assert rgb == screenshot.rgb
         assert size == screenshot.size
-        return png
+        return png_bytes
 
     def region_factory(*, left: int, top: int, width: int, height: int) -> FakeRegion:
         return FakeRegion(left, top, width, height)
@@ -500,6 +518,87 @@ def test_capture_chart_rejects_mss_dimension_mismatch(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ChartCaptureError, match="dimensions different"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_png_with_corrupt_chunk_crc(tmp_path: Path) -> None:
+    corrupted = bytearray(_make_png(1366, 360))
+    corrupted[-1] ^= 0x01
+    adapter, _, _ = make_adapter(tmp_path, png=bytes(corrupted))
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_png_with_mismatched_ihdr_dimensions(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(tmp_path, png=_make_png(1365, 360))
+
+    with pytest.raises(ChartCaptureError, match="matching dimensions"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_png_without_iend_chunk(tmp_path: Path) -> None:
+    truncated = _make_png(1366, 360)[:-12]
+    adapter, _, _ = make_adapter(tmp_path, png=truncated)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_grayscale_png(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(tmp_path, png=_make_png(1366, 360, grayscale=True))
+
+    with pytest.raises(ChartCaptureError, match="RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_png_with_non_contiguous_idat_chunks(tmp_path: Path) -> None:
+    image_png = _make_png(1366, 360)
+    idat_type_offset = image_png.index(b"IDAT")
+    idat_length = struct.unpack_from(">I", image_png, idat_type_offset - 4)[0]
+    idat_start = idat_type_offset + 4
+    idat_end = idat_start + idat_length
+    idat_data = image_png[idat_start:idat_end]
+    split = len(idat_data) // 2
+
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        body = kind + payload
+        return (
+            struct.pack(">I", len(payload))
+            + body
+            + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        )
+
+    ihdr = image_png[8 : idat_type_offset - 4]
+    iend = image_png[idat_end + 4 :]
+    non_contiguous = (
+        image_png[:8]
+        + ihdr
+        + chunk(b"IDAT", idat_data[:split])
+        + chunk(b"tEXt", b"k\x00v")
+        + chunk(b"IDAT", idat_data[split:])
+        + iend
+    )
+    adapter, _, _ = make_adapter(tmp_path, png=non_contiguous)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_corrupt_idat_payload_even_with_valid_crc(
+    tmp_path: Path,
+) -> None:
+    image_png = bytearray(_make_png(1366, 360))
+    idat_type_offset = image_png.index(b"IDAT")
+    idat_length = struct.unpack_from(">I", image_png, idat_type_offset - 4)[0]
+    idat_start = idat_type_offset + 4
+    idat_end = idat_start + idat_length
+    image_png[idat_start] ^= 0xFF
+    crc = zlib.crc32(image_png[idat_type_offset:idat_end]) & 0xFFFFFFFF
+    struct.pack_into(">I", image_png, idat_end, crc)
+    adapter, _, _ = make_adapter(tmp_path, png=bytes(image_png))
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
         adapter.capture_chart()
 
 
