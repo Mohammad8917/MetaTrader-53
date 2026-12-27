@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Iterator, Protocol, cast
+from typing import TYPE_CHECKING, Callable, Iterator, Protocol, cast
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -69,12 +69,11 @@ _WindowPlacement = tuple[
 ]
 
 
-class _WindowPlacementApi(Protocol):
-    def is_window_visible(self, handle: int) -> bool: ...
-
-    def get_window_placement(self, handle: int) -> _WindowPlacement: ...
-
-    def set_window_placement(self, handle: int, placement: _WindowPlacement) -> None: ...
+@dataclass(frozen=True, slots=True)
+class _WindowPlacementApi:
+    is_window_visible: Callable[[int], bool]
+    get_window_placement: Callable[[int], _WindowPlacement]
+    set_window_placement: Callable[[int, _WindowPlacement], None]
 
 
 class _ApplicationFactory(Protocol):
@@ -151,7 +150,15 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError(
                     "Windows chart capture requires the pywin32 window-placement API"
                 ) from exc
-            window_placement_api = cast("_WindowPlacementApi", win32gui)
+            window_placement_api = _WindowPlacementApi(
+                is_window_visible=lambda handle: bool(win32gui.IsWindowVisible(handle)),
+                get_window_placement=lambda handle: cast(
+                    "_WindowPlacement", win32gui.GetWindowPlacement(handle)
+                ),
+                set_window_placement=lambda handle, placement: win32gui.SetWindowPlacement(
+                    handle, placement
+                ),
+            )
 
         if (
             application_factory is None
