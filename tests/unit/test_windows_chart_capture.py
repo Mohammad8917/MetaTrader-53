@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
-    from metatrader.application.ports.chart_interaction import ScreenRect
+        from metatrader.application.ports.chart_interaction import ScreenRect
 
 import cv2
 import numpy as np
