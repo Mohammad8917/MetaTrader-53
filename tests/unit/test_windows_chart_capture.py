@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
     from metatrader.application.ports.chart_interaction import ScreenRect
+    from pathlib import Path
 
 import cv2
 import numpy as np
