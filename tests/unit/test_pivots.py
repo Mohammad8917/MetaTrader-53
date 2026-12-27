@@ -120,9 +120,7 @@ def test_invalid_or_non_monotonic_input_does_not_advance_detector() -> None:
 
 def test_provisional_bar_cannot_confirm_a_pivot() -> None:
     detector = ConfirmedPivotDetector(1)
-    provisional = OHLCBar(
-        BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), False
-    )
+    provisional = OHLCBar(BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), False)
     with pytest.raises(ValueError, match="completed bars"):
         detector.update(provisional)
     assert detector.bars_seen == 0
@@ -130,9 +128,7 @@ def test_provisional_bar_cannot_confirm_a_pivot() -> None:
 
 def test_bar_closed_flag_must_be_boolean() -> None:
     with pytest.raises(TypeError, match="is_closed"):
-        OHLCBar(
-            BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), 1
-        )  # type: ignore[arg-type]
+        OHLCBar(BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), 1)  # type: ignore[arg-type]
 
 
 def test_confirmed_pivot_rejects_invalid_kind_time_price_and_indices() -> None:
@@ -158,7 +154,6 @@ def test_confirmed_pivot_rejects_invalid_kind_time_price_and_indices() -> None:
         ConfirmedPivot(**(valid | {"pivot_index": True}))
     with pytest.raises(ValueError, match="after pivot_index"):
         ConfirmedPivot(**(valid | {"confirmation_index": 0}))
-
 
 
 def test_confirmed_pivot_rejects_non_decimal_and_boolean_confirmation_index() -> None:
