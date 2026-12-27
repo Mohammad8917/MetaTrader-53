@@ -436,6 +436,7 @@ def test_adapter_requires_finite_positive_timeout(tmp_path: Path, timeout: float
             screen_factory=cast("object", lambda: None),  # type: ignore[arg-type]
             png_encoder=cast("object", lambda *_: b""),  # type: ignore[arg-type]
             region_factory=cast("object", lambda **_: None),  # type: ignore[arg-type]
+        )
 
 
 def test_adapter_loads_real_optional_dependencies_when_not_injected(

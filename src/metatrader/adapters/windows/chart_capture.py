@@ -240,8 +240,7 @@ class WindowsChartCaptureAdapter:
             matches = [
                 window
                 for window in application.windows()
-                if window.class_name() == _MAIN_WINDOW_CLASS
-                and window.is_visible()
+                if window.class_name() == _MAIN_WINDOW_CLASS and window.is_visible()
             ]
             if len(matches) == 1:
                 if matches[0].is_minimized():
