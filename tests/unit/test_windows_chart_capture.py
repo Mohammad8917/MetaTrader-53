@@ -195,7 +195,10 @@ def test_capture_chart_includes_full_chart_window_height_for_indicator_panes(
 
     capture = adapter.capture_chart()
 
-    assert capture.viewport == ScreenRect(left=12, top=76, width=604, height=444)
+    assert capture.viewport.left == 12
+    assert capture.viewport.top == 76
+    assert capture.viewport.width == 604
+    assert capture.viewport.height == 444
     assert screen.region == FakeRegion(left=12, top=76, width=604, height=444)
 
 
