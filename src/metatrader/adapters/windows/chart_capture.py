@@ -4,20 +4,17 @@ from __future__ import annotations
 
 import math
 import time
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable
     from pathlib import Path
-    from types import TracebackType
 
 from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
 
 _MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
-_SW_SHOWMAXIMIZED = 3
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -55,33 +52,15 @@ class _Window(Protocol):
 
     def is_visible(self) -> bool: ...
 
+    def is_minimized(self) -> bool: ...
+
     def rectangle(self) -> _Rectangle: ...
 
 
 class _Application(Protocol):
     def connect(self, *, path: str, timeout: float) -> None: ...
 
-    def start(self, cmd_line: str, timeout: float) -> _Application: ...
-
     def windows(self) -> list[_Window]: ...
-
-
-_WindowPlacement = tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]]
-
-
-class _WindowPlacementApi(Protocol):
-    def is_window_visible(self, handle: int) -> bool: ...
-
-    def get_window_placement(self, handle: int) -> _WindowPlacement: ...
-
-    def set_window_placement(self, handle: int, placement: _WindowPlacement) -> None: ...
-
-
-@dataclass(frozen=True, slots=True)
-class _PyWin32WindowPlacementApi:
-    is_window_visible: Callable[[int], bool]
-    get_window_placement: Callable[[int], _WindowPlacement]
-    set_window_placement: Callable[[int, _WindowPlacement], None]
 
 
 class _ApplicationFactory(Protocol):
@@ -143,30 +122,11 @@ class WindowsChartCaptureAdapter:
         screen_factory: _ScreenFactory | None = None,
         png_encoder: _PngEncoder | None = None,
         region_factory: _RegionFactory | None = None,
-        process_not_found_error: type[Exception] | None = None,
-        window_placement_api: _WindowPlacementApi | None = None,
     ) -> None:
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be finite and positive")
         self._terminal_path = terminal_path
         self._timeout_seconds = timeout_seconds
-
-        if window_placement_api is None:
-            try:
-                import win32gui  # type: ignore[import-untyped]
-            except ImportError as exc:
-                raise ChartCaptureError(
-                    "Windows chart capture requires the pywin32 window-placement API"
-                ) from exc
-            window_placement_api = _PyWin32WindowPlacementApi(
-                is_window_visible=lambda handle: bool(win32gui.IsWindowVisible(handle)),
-                get_window_placement=lambda handle: cast(
-                    "_WindowPlacement", win32gui.GetWindowPlacement(handle)
-                ),
-                set_window_placement=lambda handle, placement: win32gui.SetWindowPlacement(
-                    handle, placement
-                ),
-            )
 
         if (
             application_factory is None
@@ -178,7 +138,6 @@ class WindowsChartCaptureAdapter:
                 from mss import MSS
                 from mss.tools import to_png
                 from pywinauto import Application  # type: ignore[import-untyped]
-                from pywinauto.application import ProcessNotFoundError  # type: ignore[import-untyped]
             except ImportError as exc:
                 raise ChartCaptureError(
                     "Windows chart capture requires the optional desktop dependencies"
@@ -200,18 +159,13 @@ class WindowsChartCaptureAdapter:
                         top + height,
                     ),
                 )
-            if process_not_found_error is None:
-                process_not_found_error = ProcessNotFoundError
-
         self._application_factory = application_factory
         self._screen_factory = screen_factory
         self._png_encoder = png_encoder
         self._region_factory = region_factory
-        self._process_not_found_error = process_not_found_error
-        self._window_placement_api = window_placement_api
 
     def capture_chart(self) -> ChartCapture:
-        """Capture the unique visible chart and return its observed identity."""
+        """Capture a visible chart without starting or changing the terminal."""
         if not self._terminal_path.is_file():
             raise ChartCaptureError(
                 f"MetaTrader terminal executable does not exist: {self._terminal_path}"
@@ -219,80 +173,36 @@ class WindowsChartCaptureAdapter:
 
         try:
             application = self._application_factory(backend="uia")
-            try:
-                application.connect(
-                    path=str(self._terminal_path),
-                    timeout=self._timeout_seconds,
-                )
-            except Exception as exc:
-                if self._process_not_found_error is None or not isinstance(
-                    exc, self._process_not_found_error
-                ):
-                    raise
-                application.start(
-                    cmd_line=str(self._terminal_path),
-                    timeout=self._timeout_seconds,
-                )
+            application.connect(path=str(self._terminal_path), timeout=self._timeout_seconds)
             main_window = self._wait_for_main_window(application)
-            with self._temporarily_maximized(main_window):
-                _, identity = self._find_active_chart(main_window)
-                workspace = self._find_chart_workspace(main_window)
-                rectangle = workspace.rectangle()
-                viewport = ScreenRect(
-                    left=rectangle.left,
-                    top=rectangle.top,
-                    width=rectangle.right - rectangle.left,
-                    height=rectangle.bottom - rectangle.top,
-                )
+            _, identity = self._find_active_chart(main_window)
+            workspace = self._find_chart_workspace(main_window)
+            rectangle = workspace.rectangle()
+            viewport = ScreenRect(left=rectangle.left, top=rectangle.top, width=rectangle.right - rectangle.left, height=rectangle.bottom - rectangle.top)
 
-                with self._screen_factory() as screen:
-                    region = self._region_factory(
-                        left=viewport.left,
-                        top=viewport.top,
-                        width=viewport.width,
-                        height=viewport.height,
-                    )
-                    screenshot = screen.grab(region)
-                    if (
-                        screenshot.size.width != viewport.width
-                        or screenshot.size.height != viewport.height
-                    ):
-                        raise ChartCaptureError(
-                            "MSS returned image dimensions different from the "
-                            "requested chart region"
-                        )
-                    image_png = self._png_encoder(screenshot.rgb, screenshot.size)
+            with self._screen_factory() as screen:
+                region = self._region_factory(left=viewport.left, top=viewport.top, width=viewport.width, height=viewport.height)
+                screenshot = screen.grab(region)
+                if screenshot.size.width != viewport.width or screenshot.size.height != viewport.height:
+                    raise ChartCaptureError("MSS returned image dimensions different from the requested chart region")
+                image_png = self._png_encoder(screenshot.rgb, screenshot.size)
 
-                # The captured pixels belong to the Workspace pane, not to the
-                # selected chart child. Revalidate the one-to-one identity before
-                # assigning chart provenance to those pixels.
-                _, current_identity = self._find_active_chart(main_window)
-                current_workspace = self._find_chart_workspace(main_window)
-                current_rectangle = current_workspace.rectangle()
-                if current_identity != identity:
-                    raise ChartCaptureError(
-                        "Chart identity changed during capture; discarding the image"
-                    )
-                if (
-                    current_rectangle.left != rectangle.left
-                    or current_rectangle.top != rectangle.top
-                    or current_rectangle.right != rectangle.right
-                    or current_rectangle.bottom != rectangle.bottom
-                ):
-                    raise ChartCaptureError(
-                        "Chart workspace geometry changed during capture; discarding the image"
-                    )
+            # Workspace pixels are not chart-child pixels; revalidate provenance before return.
+            _, current_identity = self._find_active_chart(main_window)
+            current_rectangle = self._find_chart_workspace(main_window).rectangle()
+            if current_identity != identity:
+                raise ChartCaptureError("Chart identity changed during capture; discarding the image")
+            if (
+                current_rectangle.left != rectangle.left
+                or current_rectangle.top != rectangle.top
+                or current_rectangle.right != rectangle.right
+                or current_rectangle.bottom != rectangle.bottom
+            ):
+                raise ChartCaptureError("Chart workspace geometry changed during capture; discarding the image")
+            if not image_png.startswith(_PNG_SIGNATURE):
+                raise ChartCaptureError("MSS image encoder did not return valid PNG data")
 
-                if not image_png.startswith(_PNG_SIGNATURE):
-                    raise ChartCaptureError("MSS image encoder did not return valid PNG data")
-
-                return ChartCapture(
-                    image_png=image_png,
-                    captured_at=datetime.now(UTC),
-                    symbol=identity.symbol,
-                    timeframe=identity.timeframe,
-                    viewport=viewport,
-                )
+            return ChartCapture(image_png=image_png, captured_at=datetime.now(UTC), symbol=identity.symbol, timeframe=identity.timeframe, viewport=viewport)
         except ChartCaptureError:
             raise
         except Exception as exc:
@@ -305,9 +215,11 @@ class WindowsChartCaptureAdapter:
                 window
                 for window in application.windows()
                 if window.class_name() == _MAIN_WINDOW_CLASS
-                and self._window_placement_api.is_window_visible(window.handle)
+                and window.is_visible()
             ]
             if len(matches) == 1:
+                if matches[0].is_minimized():
+                    raise ChartCaptureError("MetaTrader main window is minimized")
                 return matches[0]
             if len(matches) > 1:
                 raise ChartCaptureError(
@@ -317,34 +229,6 @@ class WindowsChartCaptureAdapter:
             if remaining <= 0:
                 raise ChartCaptureError("Timed out waiting for the visible MetaTrader main window")
             time.sleep(min(0.1, remaining))
-
-    @contextmanager
-    def _temporarily_maximized(self, window: _Window) -> Iterator[None]:
-        handle = window.handle
-        placement = self._window_placement_api.get_window_placement(handle)
-        if not self._window_placement_api.is_window_visible(handle):
-            raise ChartCaptureError("MetaTrader main window is not visible")
-
-        _, show_command, minimum, maximum, normal = placement
-        if show_command == _SW_SHOWMAXIMIZED:
-            yield
-            return
-
-        maximized_placement: _WindowPlacement = (
-            0,
-            _SW_SHOWMAXIMIZED,
-            minimum,
-            maximum,
-            normal,
-        )
-        try:
-            self._window_placement_api.set_window_placement(handle, maximized_placement)
-            current_placement = self._window_placement_api.get_window_placement(handle)
-            if current_placement[1] != _SW_SHOWMAXIMIZED:
-                raise ChartCaptureError("MetaTrader window did not enter maximized state")
-            yield
-        finally:
-            self._window_placement_api.set_window_placement(handle, placement)
 
     @staticmethod
     def _find_chart_workspace(main_window: _Window) -> _Window:
