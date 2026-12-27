@@ -34,3 +34,8 @@ The official MetaTrader5 package's current published Windows wheels are tagged f
 The public Smart Money Concepts Python implementation uses future-bar shifts in swing and fair-value-gap calculations. This is look-ahead, so the apparent historical signal timestamp is not necessarily the time when the signal was knowable. This project will implement causal confirmation rules independently: a swing is not confirmed until its right-side bars have closed; live-candle evidence remains provisional; confirmed history must not repaint. Every algorithm must have deterministic fixtures, future-data perturbation tests, and replay tests before it can be accepted.
 
 No public repository reviewed here proves that its outputs equal the judgment of a trader with 10–15 years of experience. That standard must be approached through explicit rules, provenance, independent replay, out-of-sample validation, error analysis, and disciplined abstention—not marketing claims or star counts.
+
+
+## Post-install compatibility note
+
+The pinned stable pywinauto 0.6.9 package installs and imports on all three supported Windows CPython versions in CI. Its import emits one non-failing upstream `SyntaxWarning` in `pywinauto.keyboard.py` for an invalid escape sequence (`\\;`). The warning is not hidden; monitor upstream and replace the pin only with a stable release that passes the same matrix. Import success does not establish real-terminal UI correctness.
