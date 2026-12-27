@@ -367,6 +367,24 @@ def test_capture_chart_rejects_no_readable_chart(tmp_path: Path) -> None:
         adapter.capture_chart()
 
 
+def test_capture_chart_discards_image_when_workspace_geometry_changes_during_capture(
+    tmp_path: Path,
+) -> None:
+    adapter, application, screen = make_adapter(tmp_path)
+    main = application.windows()[0]
+    workspace = next(
+        child for child in main._children if child.element_info.name == "Workspace"
+    )
+
+    def change_workspace(_: FakeRegion) -> FakeScreenshot:
+        workspace._rectangle = FakeRectangle(0, 74, 1367, 434)
+        return screen.screenshot
+
+    screen.grab = change_workspace  # type: ignore[method-assign]
+
+    with pytest.raises(ChartCaptureError, match="geometry changed during capture"):
+        adapter.capture_chart()
+
 def test_capture_chart_discards_image_when_chart_identity_changes_during_capture(
     tmp_path: Path,
 ) -> None:
