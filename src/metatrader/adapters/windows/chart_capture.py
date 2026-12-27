@@ -66,6 +66,19 @@ class _Size(Protocol):
     height: int
 
 
+class _Region(Protocol):
+    left: int
+    top: int
+    width: int
+    height: int
+
+
+class _RegionFactory(Protocol):
+    def __call__(
+        self, *, left: int, top: int, width: int, height: int
+    ) -> _Region: ...
+
+
 class _Screenshot(Protocol):
     rgb: bytes
     size: _Size
@@ -81,7 +94,7 @@ class _Screen(Protocol):
         traceback: TracebackType | None,
     ) -> bool | None: ...
 
-    def grab(self, monitor: dict[str, int]) -> _Screenshot: ...
+    def grab(self, region: _Region) -> _Screenshot: ...
 
 
 class _ScreenFactory(Protocol):
@@ -107,6 +120,7 @@ class WindowsChartCaptureAdapter:
         application_factory: _ApplicationFactory | None = None,
         screen_factory: _ScreenFactory | None = None,
         png_encoder: _PngEncoder | None = None,
+        region_factory: _RegionFactory | None = None,
     ) -> None:
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be finite and positive")
@@ -117,9 +131,11 @@ class WindowsChartCaptureAdapter:
             application_factory is None
             or screen_factory is None
             or png_encoder is None
+            or region_factory is None
         ):
             try:
                 from mss import MSS
+                from mss.models import Region
                 from mss.tools import to_png
                 from pywinauto import Application  # type: ignore[import-untyped]
             except ImportError as exc:
@@ -133,10 +149,13 @@ class WindowsChartCaptureAdapter:
                 screen_factory = cast(_ScreenFactory, MSS)
             if png_encoder is None:
                 png_encoder = cast(_PngEncoder, to_png)
+            if region_factory is None:
+                region_factory = cast(_RegionFactory, Region)
 
         self._application_factory = application_factory
         self._screen_factory = screen_factory
         self._png_encoder = png_encoder
+        self._region_factory = region_factory
 
     def capture_chart(self) -> ChartCapture:
         """Capture the unique visible chart and return its observed identity."""
@@ -162,14 +181,13 @@ class WindowsChartCaptureAdapter:
             )
 
             with self._screen_factory() as screen:
-                screenshot = screen.grab(
-                    {
-                        "left": viewport.left,
-                        "top": viewport.top,
-                        "width": viewport.width,
-                        "height": viewport.height,
-                    }
+                region = self._region_factory(
+                    left=viewport.left,
+                    top=viewport.top,
+                    width=viewport.width,
+                    height=viewport.height,
                 )
+                screenshot = screen.grab(region)
                 if (
                     screenshot.size.width != viewport.width
                     or screenshot.size.height != viewport.height
