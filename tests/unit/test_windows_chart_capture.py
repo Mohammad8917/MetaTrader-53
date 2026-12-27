@@ -34,6 +34,14 @@ class FakeSize:
 
 
 @dataclass(frozen=True, slots=True)
+class FakeRegion:
+    left: int
+    top: int
+    width: int
+    height: int
+
+
+@dataclass(frozen=True, slots=True)
 class FakeScreenshot:
     rgb: bytes
     size: FakeSize
@@ -91,7 +99,7 @@ class FakeApplication:
 class FakeScreen:
     def __init__(self, screenshot: FakeScreenshot) -> None:
         self.screenshot = screenshot
-        self.region: dict[str, int] | None = None
+        self.region: FakeRegion | None = None
 
     def __enter__(self) -> FakeScreen:
         return self
@@ -99,8 +107,8 @@ class FakeScreen:
     def __exit__(self, *_: object) -> None:
         return None
 
-    def grab(self, monitor: dict[str, int]) -> FakeScreenshot:
-        self.region = monitor
+    def grab(self, region: FakeRegion) -> FakeScreenshot:
+        self.region = region
         return self.screenshot
 
 
@@ -135,11 +143,15 @@ def make_adapter(
         assert size == screenshot.size
         return png
 
+    def region_factory(*, left: int, top: int, width: int, height: int) -> FakeRegion:
+        return FakeRegion(left, top, width, height)
+
     adapter = WindowsChartCaptureAdapter(
         terminal,
         application_factory=cast(object, application_factory),  # type: ignore[arg-type]
         screen_factory=cast(object, screen_factory),  # type: ignore[arg-type]
         png_encoder=cast(object, png_encoder),  # type: ignore[arg-type]
+        region_factory=cast(object, region_factory),  # type: ignore[arg-type]
     )
     return adapter, application, capture_screen
 
@@ -159,7 +171,7 @@ def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) ->
     assert capture.viewport.height == 361
     assert capture.image_png.startswith(b"\x89PNG\r\n\x1a\n")
     assert capture.captured_at.tzinfo is not None
-    assert screen.region == {"left": 12, "top": 76, "width": 604, "height": 361}
+    assert screen.region == FakeRegion(12, 76, 604, 361)
 
 
 def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
@@ -279,6 +291,7 @@ def test_adapter_requires_finite_positive_timeout(tmp_path: Path, timeout: float
             application_factory=cast(object, lambda **_: None),  # type: ignore[arg-type]
             screen_factory=cast(object, lambda: None),  # type: ignore[arg-type]
             png_encoder=cast(object, lambda *_: b""),  # type: ignore[arg-type]
+            region_factory=cast(object, lambda **_: None),  # type: ignore[arg-type]
         )
 
 
