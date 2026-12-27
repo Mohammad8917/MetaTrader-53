@@ -27,13 +27,13 @@ The current `metadata_mapper` is intentionally pure: it accepts already-extracte
 
 ## Human-style UI operation
 
-pywinauto is the sole owner of window/control discovery and mouse/keyboard input. MSS captures the active chart region. OpenCV headless performs local image processing. These adapters do not own chart coordinate math or market-analysis rules. No PyAutoGUI dependency is allowed alongside pywinauto.
+pywinauto is the sole owner of window/control discovery and mouse/keyboard input. MSS captures the chart subwindow's current screen rectangle. The Windows capture adapter connects to the terminal by executable path, identifies exactly one visible MetaTrader main window, and resolves a chart from its UIA window controls. If multiple visible charts exist, it requires exactly one focused chart; otherwise it fails closed. It captures the current rectangle with `mss.MSS` and encodes the returned RGB pixels as PNG. It does not maximize, move, resize, zoom, or focus the terminal or chart, so the capture dimensions follow the user's current window geometry. OpenCV headless performs local image processing. These adapters do not own chart coordinate math or market-analysis rules. No PyAutoGUI dependency is allowed alongside pywinauto.
 
 The chart interaction port exposes only chart navigation, capture, tool selection, click/drag, and cancellation. It does not expose order placement, modification, cancellation, or generic arbitrary keyboard macros. Every gesture is preceded by focus/identity/calibration checks and followed by screenshot-based visual verification.
 
 ## Lifecycle and failure policy
 
-The adapter verifies the foreground terminal process, active chart, exact symbol/timeframe, connection state, and viewport before acting. Any focus loss, terminal reconnect, chart switch, resize, zoom, pan, DPI change, axis change, stale observation, or modal overlay invalidates the relevant state and forces recapture/recalibration. Failure is closed: no guessed broker, symbol, price, time, anchor, or drawing action.
+The capture adapter verifies the executable-scoped terminal connection, unique visible main window, readable chart identity, and positive chart rectangle. It does not yet prove foreground ownership or detect every form of visual occlusion; those checks remain mandatory before future mouse/keyboard actions. Any focus loss, terminal reconnect, chart switch, resize, zoom, pan, DPI change, axis change, stale observation, or modal overlay invalidates the relevant state and forces recapture/recalibration. Failure is closed: no guessed broker, symbol, price, time, anchor, or drawing action.
 
 ## Compatibility and dependency policy
 
