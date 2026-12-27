@@ -219,11 +219,7 @@ def make_adapter(
     application = FakeApplication(selected_main_windows)
     application.connect_error = connect_error
     capture_screen = screen or FakeScreen(screenshot, monitors)
-    png_bytes = (
-        png
-        if png is not None
-        else _make_png(screenshot.size.width, screenshot.size.height)
-    )
+    png_bytes = png if png is not None else _make_png(screenshot.size.width, screenshot.size.height)
 
     def application_factory(*, backend: str) -> FakeApplication:
         assert backend == "uia"

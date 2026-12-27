@@ -44,15 +44,10 @@ class ChartCaptureError(RuntimeError):
     """Raised when a valid chart capture cannot be produced."""
 
 
-def _validate_png_image(
-    image_png: bytes, expected_width: int, expected_height: int
-) -> bool:
+def _validate_png_image(image_png: bytes, expected_width: int, expected_height: int) -> bool:
     if not image_png.startswith(_PNG_SIGNATURE) or len(image_png) < 33:
         return False
-    if (
-        struct.unpack_from(">I", image_png, 8)[0] != 13
-        or image_png[12:16] != b"IHDR"
-    ):
+    if struct.unpack_from(">I", image_png, 8)[0] != 13 or image_png[12:16] != b"IHDR":
         return False
 
     width, height = struct.unpack_from(">II", image_png, 16)
