@@ -4,12 +4,12 @@ Record each verification item with a stable identifier, requirement reference, e
 
 ## Latest verified foundation baseline
 
-- Tested source commit: `e86bbfbf1eb282d5b9cb8102b5cbdcf504541248`.
-- Windows CI run: [52108392990](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108392990); conclusion: success.
+- Tested source commit: `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
+- Windows CI run: [52109060234](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060234); conclusion: success.
 - The CI run completed all four jobs successfully: Windows CPython 3.13, 3.14, 3.15, and security/build validation.
 - Exact interpreters: CPython 3.13.17, 3.14.11, and 3.15.3 on Windows.
-- Each Python matrix leg passed lock consistency, locked installation, Ruff format/lint, strict mypy, import-linter, and all 49 tests.
-- Branch and statement coverage was 100.00% on every matrix leg for the code present at this commit: 136 executable statements and 44 branches; zero missed statements and branches.
+- Each Python matrix leg passed lock consistency, locked installation, Ruff format/lint, strict mypy, import-linter, and all 54 tests.
+- Branch and statement coverage was 100.00% on every matrix leg for the code present at this commit: 140 executable statements and 48 branches; zero missed statements and branches.
 - Security/build job passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, and distribution build succeeded.
 - The matrix still emits one non-failing upstream `SyntaxWarning` from `pywinauto.keyboard.py` for an invalid escape sequence (`\\;`). The warning is not suppressed and remains an upstream dependency follow-up.
 - The 100% result applies only to the current foundation code. It does not imply that terminal integration, chart operation, OCR, drawing, market analysis, or replay code exists or is validated.
@@ -24,14 +24,16 @@ Record each verification item with a stable identifier, requirement reference, e
 
 ## Static security analysis
 
-- Earlier CodeQL run 47: `52106246374`; conclusion: success on commit `8ff24fe0d34e79fee27a93dabda36b54e7391e87`.
-- CodeQL for the latest source commit `e86bbfbf1eb282d5b9cb8102b5cbdcf504541248` was still running when this register was prepared; do not treat it as passed until its run concludes successfully.
+- CodeQL run [52108392981](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108392981): success on commit `e86bbfbf1eb282d5b9cb8102b5cbdcf504541248`.
+- CodeQL run [52108855780](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108855780): success on commit `db3d163efe14903d4ea0ad8b74b083235c1a089e`.
+- CodeQL for the latest source commit `7eccba4b5fdff5fa12b2f532573149d5fbb39799` was still running when this register was prepared; do not treat it as passed until its run concludes successfully.
 
 ## Product verification boundary
 
 - Broker, terminal, account-currency, and instrument metadata domain models have deterministic unit tests. The read-only terminal observation port is defined.
-- The domain now permits a connected terminal whose broker identity is unknown; missing identity is represented as unknown rather than incorrectly converting connection state into disconnection.
+- Connection state is tri-state (connected, disconnected, unknown). A disconnected or unknown state cannot claim broker identity, account currency, or an available instrument catalogue. A connected terminal may retain unknown broker identity.
 - The chart capture and bounded chart-interaction port is defined and its coordinate/capture contracts are unit-tested.
+- Port tests assert that terminal observation exposes only read methods and chart interaction exposes only bounded chart actions; neither port exposes order/position/account mutation.
 - No concrete adapter has yet been validated against a real running MetaTrader 5 terminal. Actual terminal process discovery, broker/server extraction, account currency extraction, complete symbol enumeration, and instrument specification extraction remain unproven on a live terminal.
 - No real MT5 mouse/keyboard drawing sequence or post-draw pixel/anchor acceptance test has been run. The selected GUI/image packages have been installed and import-tested, not yet proven against a real terminal build, theme, monitor, or DPI settings.
 - No OCR engine has been selected or benchmarked against representative MT5 screenshots.

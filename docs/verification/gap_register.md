@@ -4,9 +4,9 @@ This register separates verified foundation behavior from product capabilities t
 
 ## Baseline and status meanings
 
-- Baseline source commit: `e86bbfbf1eb282d5b9cb8102b5cbdcf504541248`.
-- Windows CI: [run 52108392990](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108392990), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
-- Current foundation test result: 49 passed on each Python version; 100.00% statement and branch coverage of the code currently present (136 statements, 44 branches, zero misses).
+- Baseline source commit: `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
+- Windows CI: [run 52109060234](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060234), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
+- Current foundation test result: 54 passed on each Python version; 100.00% statement and branch coverage of the code currently present (140 statements, 48 branches, zero misses).
 - `PROVEN` means the exact stated test or workflow passed at the cited commit.
 - `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
 - `NOT IMPLEMENTED` means product code is absent.
@@ -19,14 +19,14 @@ The 100% coverage result is only for the existing foundation source. It is not 1
 
 | ID | Area | Status | Evidence |
 |---|---|---|---|
-| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN | CI run 52108392990; all three matrix legs passed |
+| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN | CI run 52109060234; all three matrix legs passed |
 | INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN | Same CI run; each matrix leg passed |
-| INF-003 | Statement and branch coverage for current source | PROVEN | Same CI run; 100.00%, 136 statements and 44 branches per matrix leg |
+| INF-003 | Statement and branch coverage for current source | PROVEN | Same CI run; 100.00%, 140 statements and 48 branches per matrix leg |
 | INF-004 | pip-audit, Bandit, distribution build | PROVEN | Same CI run; security/build job passed |
-| DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connected state can retain unknown broker identity |
+| DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connection state is tri-state; disconnected/unknown cannot claim account data or instruments |
 | PORT-001 | Terminal observation port has only read methods | PROVEN at contract level | `tests/unit/test_terminal_observation.py` |
 | PORT-002 | Chart interaction port exposes only bounded chart actions | PROVEN at contract level | `tests/unit/test_terminal_observation.py` and `test_chart_interaction.py` |
-| GUI-001 | pywinauto, MSS, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52108392990 |
+| GUI-001 | pywinauto, MSS, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52109060234 |
 
 ## Terminal and broker discovery
 
@@ -93,7 +93,9 @@ The official Python API documents `terminal_info()`, `account_info()`, `symbols_
 ## External component decisions
 
 - Selected and pinned: pywinauto (sole Windows input owner), MSS (local screenshot capture), and OpenCV headless (local image processing). Installation/import success is not real-terminal proof.
-- Deferred: OCR. No engine is selected until accuracy is measured on representative MT5 screenshots; Tesseract and RapidOCR remain candidates, not dependencies.
+- Deferred: OCR. No engine is selected until accuracy is measured on representative MT5 screenshots.
+- RapidOCR 3.10.1 is Apache-2.0 and ships a 27.3 MB pure-Python wheel containing small models, but its documented default inference engine requires ONNX Runtime separately. PyPI classifiers reach Python 3.13 only, and the wheel has no provenance attestation. ONNX Runtime wheel support observed at review time reaches CPython 3.14, not 3.15; RapidOCR therefore cannot be added to the main Python 3.15 runtime without a separately validated engine/sidecar.
+- Tesseract 5.5.6 is an Apache-2.0 OCR engine and its fast trained data is Apache-2.0. The official 5.5.6 release notes state that the Windows x64 installer is unsigned and may trigger SmartScreen; the project download documentation also notes the lack of an official Windows installer for recent releases. The `pytesseract` wrapper is Apache-2.0 and pure Python but requires a separately installed Tesseract executable and Pillow. No Tesseract binary is selected or installed.
 - Deferred: official MetaTrader5 package in a local Python 3.14 sidecar. Do not add it to the main Python 3.15 runtime. Its API includes operations beyond the product's read-only scope, so a strict method allowlist and separate process boundary are mandatory.
 - Rejected for reuse: public trading strategy/indicator code with look-ahead risk, incompatible licenses, or no reuse license. No third-party strategy code has been copied into this repository.
 

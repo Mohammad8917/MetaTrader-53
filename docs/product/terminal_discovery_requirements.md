@@ -9,11 +9,11 @@ Terminal discovery and chart interaction are read-only. This requirement does no
 ## Terminal and broker identity
 
 - Identify the actual MetaTrader 5 process/window and verify its executable/product identity before reading any displayed information.
-- Detect the terminal product/build and current connection state.
+- Detect the terminal product/build and current connection state. Connection state is tri-state: connected, disconnected, or unknown; an unreadable state must not be coerced to disconnected or connected.
 - When connected, capture the broker/company name and exact trade-server name from terminal-reported UI/account context. Do not infer the broker from the symbol name, logo alone, or a remembered broker list.
 - Preserve company and server as separate values. A broker may expose multiple demo/live servers and multiple account types.
-- If the terminal is disconnected, account context is unavailable, or broker identity is ambiguous, represent the missing value as unknown and block dependent workflows.
-- Do not persist account login numbers, passwords, investor passwords, authentication tokens, or terminal credential files. Account currency is permitted; account identity is not required for this feature.
+- If the terminal is disconnected or connection state is unknown, broker identity, account currency, and the available instrument catalogue must be unknown/unavailable. A connected terminal may still have an unknown broker identity; do not confuse identity uncertainty with connection failure.
+- Do not persist account login numbers, passwords, investor passwords, authentication tokens, or terminal credential files. Account currency is permitted only when connection is verified; account identity is not required for this feature.
 - Record observation time, terminal build, connection state, and provenance for every snapshot.
 
 ## Account and instrument currencies
@@ -49,7 +49,7 @@ When the official MetaTrader5 Python API is used through an isolated adapter, it
 
 ## Freshness and failure handling
 
-A terminal snapshot is time-stamped and tied to the exact terminal window, broker server, and symbol. Re-check connection and symbol identity after terminal/account switching, symbol changes, or reconnection. A disconnected terminal, stale quote, unavailable history, ambiguous symbol, or missing specification must produce an explicit blocked/unknown state rather than a guessed value.
+A terminal snapshot is time-stamped and tied to the exact terminal window, broker server, and symbol. Re-check connection and symbol identity after terminal/account switching, symbol changes, or reconnection. A disconnected terminal, unknown connection state, stale quote, unavailable history, ambiguous symbol, or missing specification must produce an explicit blocked/unknown state rather than a guessed value.
 
 ## Acceptance
 
@@ -58,6 +58,6 @@ A terminal snapshot is time-stamped and tied to the exact terminal window, broke
 - Account currency is not confused with base/profit/margin/quote currency.
 - Broker-specific symbol suffixes and prefixes survive round-trip unchanged.
 - Non-FX instruments with missing base/quote currencies are represented correctly.
-- Disconnected and ambiguous states fail closed.
+- Disconnected, unknown, and ambiguous states fail closed.
 - Tests prove no credential/login/password fields are part of the domain snapshot or observation port.
 - The observation interface exposes no trading or account-mutation operation.
