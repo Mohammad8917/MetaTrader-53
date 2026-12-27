@@ -14,13 +14,6 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
 ]
 
-[project.optional-dependencies]
-desktop = [
-  "mss==10.2.0",
-  "opencv-python-headless==5.1.0.95",
-  "pywinauto==0.6.9",
-]
-
 [dependency-groups]
 dev = [
   "bandit>=1.9.4",
