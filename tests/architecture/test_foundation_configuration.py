@@ -78,9 +78,8 @@ def test_windows_ci_covers_each_supported_python_series() -> None:
     assert 'uv sync --locked --python "${{ matrix.python-version }}"' in workflow
 
 
-def test_initial_lock_bootstrap_is_separate_from_lock_verification() -> None:
+def test_ci_verifies_the_committed_lock_before_installation() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "uv lock --python" in workflow
     assert "uv lock --check" in workflow
     assert "uv sync --locked" in workflow
 
