@@ -57,8 +57,7 @@ def test_python_source_paths_use_pep8_module_names() -> None:
         part
         for path in SOURCE_ROOT.rglob("*.py")
         for part in path.relative_to(SOURCE_ROOT).parts
-        if part != "__init__.py"
-        and not re.fullmatch(r"[a-z][a-z0-9_]*\.py|[a-z][a-z0-9_]*", part)
+        if part != "__init__.py" and not re.fullmatch(r"[a-z][a-z0-9_]*\.py|[a-z][a-z0-9_]*", part)
     ]
     assert invalid_parts == []
 
