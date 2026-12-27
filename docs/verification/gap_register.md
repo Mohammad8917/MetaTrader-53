@@ -8,7 +8,7 @@ This register separates verified foundation behavior from product capabilities t
 - Main branch baseline remains `7b0b51a48e8ff3679e17dffe80da89b80e9808d4`; none of these candidate changes are on `main`.
 - Windows CI: [run 52184835834](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835834), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
 - Candidate test result: 220 passed on each Python version; 100.00% statement and branch coverage (749 statements, 298 branches, zero misses).
-- CodeQL run [52184835822](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835822) was still in progress when this candidate evidence was recorded; do not treat it as passed until its exact-commit conclusion is successful.
+- CodeQL run [52184835822](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52184835822) succeeded on the exact candidate source commit. The current PR head is a documentation-only descendant; its CI run 52185099176 and CodeQL run 52185099226 are still in progress.
 - `PROVEN` means the exact stated test or workflow passed at the cited commit.
 - `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
 - `NOT IMPLEMENTED` means product code is absent.
