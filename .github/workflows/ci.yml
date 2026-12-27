@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   windows-tests:
@@ -42,10 +42,7 @@ jobs:
         run: |
           $actual = python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
           if ($actual -ne '${{ matrix.python-version }}') { throw "Expected Python ${{ matrix.python-version }}, got $actual" }
-      - name: Generate the initial lock only when absent
-        if: ${{ hashFiles('uv.lock') == '' }}
-        run: uv lock --python "${{ matrix.python-version }}"
-      - name: Verify lock consistency
+      - name: Verify committed lock consistency
         run: uv lock --check
       - name: Install locked environment
         run: uv sync --locked --python "${{ matrix.python-version }}" --group dev
@@ -63,14 +60,11 @@ jobs:
   security-and-build:
     name: Security and build validation
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.sha }}
-          persist-credentials: true
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
         with:
@@ -81,36 +75,8 @@ jobs:
           version: "0.14.0"
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - name: Inspect lockfile state
-        id: lock-state
-        shell: pwsh
-        run: |
-          if (Test-Path uv.lock) {
-            "missing=false" >> $env:GITHUB_OUTPUT
-          } else {
-            "missing=true" >> $env:GITHUB_OUTPUT
-          }
-      - name: Generate the initial lock only when absent
-        if: ${{ steps.lock-state.outputs.missing == 'true' }}
-        run: uv lock --python "3.15"
-      - name: Verify lock consistency
+      - name: Verify committed lock consistency
         run: uv lock --check
-      - name: Publish uv lock artifact for review
-        uses: actions/upload-artifact@v6.0.0
-        with:
-          name: generated-uv-lock
-          path: uv.lock
-          if-no-files-found: error
-          retention-days: 7
-      - name: Commit the generated lock on main
-        if: ${{ steps.lock-state.outputs.missing == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add uv.lock
-          git commit -m "build: add generated uv dependency lock"
-          git push origin HEAD:main
       - name: Install locked environment
         run: uv sync --locked --python "3.15" --group dev
       - name: Dependency vulnerability audit
