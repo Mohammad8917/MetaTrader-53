@@ -446,7 +446,7 @@ def test_capture_chart_rejects_chart_ambiguity_without_unique_focus(tmp_path: Pa
     )
     adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
 
-    with pytest.raises(ChartCaptureError, match="identity is ambiguous"):
+    with pytest.raises(ChartCaptureError, match="exactly one visible chart identity"):
         adapter.capture_chart()
 
 
@@ -470,7 +470,7 @@ def test_capture_chart_discards_image_when_chart_identity_changes_during_capture
     main = application.windows()[0]
     chart = next(child for child in main._children if child.element_info.control_type == "Window")
 
-    def change_identity(region: FakeRegion) -> FakeScreenshot:
+    def change_identity(_: FakeRegion) -> FakeScreenshot:
         chart.element_info = FakeElementInfo("Window", "EURUSD,H1")
         return screen.screenshot
 
