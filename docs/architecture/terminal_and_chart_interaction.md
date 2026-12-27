@@ -6,6 +6,7 @@
 |---|---|---|
 | `domain.market_data` | Broker identity, terminal snapshot values, account currency, exact instrument metadata | GUI, terminal I/O, external API calls |
 | `application.ports.terminal_observation` | Read-only contract for observing the local terminal and its instrument catalog | Credentials, login, orders, account mutation |
+| `adapters.metatrader.metadata_mapper` | Pure allowlisted mapping from already-extracted terminal/account/symbol records into domain models | Terminal I/O, package imports, credential retention, analysis, chart UI |
 | `adapters.metatrader` | Translate local terminal-reported identity/specification into domain values | Analysis, chart rendering, trade execution |
 | `application.ports.chart_interaction` | Bounded chart capture and chart-only mouse/keyboard contract | Generic desktop macro execution, order entry |
 | `adapters.windows` | Windows window/control operations, local screenshots, image preprocessing | Market interpretation, price/time transform rules |
@@ -21,6 +22,8 @@ No additional package is created for OCR, broker discovery, or chart control unt
 The application observes the running MetaTrader 5 desktop and its connected broker context. Screenshots are captured locally and processed locally. No web quote API, remote broker directory, cloud OCR/vision service, or external market-data source is permitted. Every observation carries terminal/window identity, symbol, timeframe, broker-server context, and timestamp where available.
 
 The official MetaTrader5 Python package is not imported by the main process: release 5.0.6231 has Windows wheels for CPython 3.13 and 3.14, but not 3.15. Its official APIs are the preferred candidate for authoritative broker/account/symbol metadata; the Windows UI adapter remains responsible for identifying the already-running terminal and chart interaction. A separately locked CPython 3.14 local sidecar is the proposed isolation boundary, but is not yet implemented or approved. It must receive only a verified terminal executable path, call `initialize(path)` without login parameters, expose a strict read-only allowlist over local IPC, filter account data before serialization, and reject every order/position/account-mutation operation. Its wheel has no published PyPI provenance attestation, which must be recorded in the supply-chain risk assessment.
+
+The current `metadata_mapper` is intentionally pure: it accepts already-extracted mappings and returns validated domain values. It does not establish a terminal connection, enumerate processes, import the MetaTrader5 package, or claim live integration.
 
 ## Human-style UI operation
 

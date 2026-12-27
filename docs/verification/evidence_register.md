@@ -2,17 +2,17 @@
 
 Record each verification item with a stable identifier, requirement reference, exact commit SHA, environment, command or procedure, result, artifact location, reviewer, and date. Statuses distinguish not assessed, passed, failed, blocked, and not applicable. Missing evidence is not a pass.
 
-## Latest verified foundation baseline
+## Latest verified foundation and mapping baseline
 
-- Tested source commit: `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
-- Windows CI run: [52109060234](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060234); conclusion: success.
+- Tested source commit: `a048941f774ee479554d3b94760f9cf1e8fd8c2c`.
+- Windows CI run: [52109868137](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109868137); conclusion: success.
 - The CI run completed all four jobs successfully: Windows CPython 3.13, 3.14, 3.15, and security/build validation.
 - Exact interpreters: CPython 3.13.17, 3.14.11, and 3.15.3 on Windows.
-- Each Python matrix leg passed lock consistency, locked installation, Ruff format/lint, strict mypy, import-linter, and all 54 tests.
-- Branch and statement coverage was 100.00% on every matrix leg for the code present at this commit: 140 executable statements and 48 branches; zero missed statements and branches.
+- Each Python matrix leg passed lock consistency, locked installation, Ruff format/lint, strict mypy, import-linter, and all 81 tests.
+- Branch and statement coverage was 100.00% on every matrix leg for the code present at this commit: 218 executable statements and 84 branches; zero missed statements and branches.
 - Security/build job passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, and distribution build succeeded.
 - The matrix still emits one non-failing upstream `SyntaxWarning` from `pywinauto.keyboard.py` for an invalid escape sequence (`\\;`). The warning is not suppressed and remains an upstream dependency follow-up.
-- The 100% result applies only to the current foundation code. It does not imply that terminal integration, chart operation, OCR, drawing, market analysis, or replay code exists or is validated.
+- The 100% result applies only to the current foundation and metadata-mapping code. It does not imply that terminal integration, chart operation, OCR, drawing, market analysis, or replay code exists or is validated.
 
 ## Previous desktop dependency evidence
 
@@ -26,14 +26,18 @@ Record each verification item with a stable identifier, requirement reference, e
 
 - CodeQL run [52108392981](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108392981): success on commit `e86bbfbf1eb282d5b9cb8102b5cbdcf504541248`.
 - CodeQL run [52108855780](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108855780): success on commit `db3d163efe14903d4ea0ad8b74b083235c1a089e`.
-- CodeQL for the latest source commit `7eccba4b5fdff5fa12b2f532573149d5fbb39799` was still running when this register was prepared; do not treat it as passed until its run concludes successfully.
+- CodeQL run [52109285304](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109285304): success on commit `c28a0383f687a55ec797288c6d62472c9036e5f8`.
+- CodeQL run [52109060246](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060246): success on commit `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
+- CodeQL for latest source commit `a048941f774ee479554d3b94760f9cf1e8fd8c2c` was still running when this register was prepared; do not treat it as passed until its run concludes successfully.
 
 ## Product verification boundary
 
-- Broker, terminal, account-currency, and instrument metadata domain models have deterministic unit tests. The read-only terminal observation port is defined.
-- Connection state is tri-state (connected, disconnected, unknown). A disconnected or unknown state cannot claim broker identity, account currency, or an available instrument catalogue. A connected terminal may retain unknown broker identity.
-- The chart capture and bounded chart-interaction port is defined and its coordinate/capture contracts are unit-tested.
-- Port tests assert that terminal observation exposes only read methods and chart interaction exposes only bounded chart actions; neither port exposes order/position/account mutation.
+- Terminal/broker/instrument domain models and a pure metadata mapper have deterministic unit tests. The mapper translates already-extracted mapping data; it does not call the MetaTrader5 package, inspect processes, or connect to a terminal.
+- The domain preserves tri-state connection status. A disconnected or unknown state cannot claim broker identity, account currency, or an available instrument catalogue. A connected terminal may retain unknown broker identity.
+- Instrument precision fields may remain unknown. Zero precision values are mapped to unknown; negative, non-finite, or malformed values are rejected. No dependent price calculation may proceed without the precision it requires.
+- The mapper preserves exact symbol names and base/profit/margin currency distinctions. It never infers quote currency from profit currency or symbol text.
+- The mapper filters account metadata to company/server/currency and does not copy login identifiers, passwords, or balances into the domain snapshot.
+- The read-only terminal observation port and bounded chart-interaction port are defined. Port tests assert that neither exposes order/position/account mutation.
 - No concrete adapter has yet been validated against a real running MetaTrader 5 terminal. Actual terminal process discovery, broker/server extraction, account currency extraction, complete symbol enumeration, and instrument specification extraction remain unproven on a live terminal.
 - No real MT5 mouse/keyboard drawing sequence or post-draw pixel/anchor acceptance test has been run. The selected GUI/image packages have been installed and import-tested, not yet proven against a real terminal build, theme, monitor, or DPI settings.
 - No OCR engine has been selected or benchmarked against representative MT5 screenshots.

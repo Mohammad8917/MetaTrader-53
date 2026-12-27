@@ -4,38 +4,39 @@ This register separates verified foundation behavior from product capabilities t
 
 ## Baseline and status meanings
 
-- Baseline source commit: `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
-- Windows CI: [run 52109060234](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060234), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
-- Current foundation test result: 54 passed on each Python version; 100.00% statement and branch coverage of the code currently present (140 statements, 48 branches, zero misses).
+- Baseline source commit: `a048941f774ee479554d3b94760f9cf1e8fd8c2c`.
+- Windows CI: [run 52109868137](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109868137), successful on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
+- Current foundation test result: 81 passed on each Python version; 100.00% statement and branch coverage of the code currently present (218 statements, 84 branches, zero misses).
 - `PROVEN` means the exact stated test or workflow passed at the cited commit.
 - `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
 - `NOT IMPLEMENTED` means product code is absent.
 - `DEFERRED` means a candidate exists but has not passed architecture, dependency, security, and acceptance gates.
 - `BLOCKED` means required real-terminal or representative data evidence is unavailable.
 
-The 100% coverage result is only for the existing foundation source. It is not 100% product coverage, trading-analysis validation, or production readiness.
+The 100% coverage result is only for the existing foundation and pure metadata-mapping code. It is not 100% product coverage, trading-analysis validation, or production readiness.
 
 ## Proven foundation
 
 | ID | Area | Status | Evidence |
 |---|---|---|---|
-| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN | CI run 52109060234; all three matrix legs passed |
+| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN | CI run 52109868137; all three matrix legs passed |
 | INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN | Same CI run; each matrix leg passed |
-| INF-003 | Statement and branch coverage for current source | PROVEN | Same CI run; 100.00%, 140 statements and 48 branches per matrix leg |
+| INF-003 | Statement and branch coverage for current source | PROVEN | Same CI run; 100.00%, 218 statements and 84 branches per matrix leg |
 | INF-004 | pip-audit, Bandit, distribution build | PROVEN | Same CI run; security/build job passed |
-| DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connection state is tri-state; disconnected/unknown cannot claim account data or instruments |
+| DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connection state is tri-state; disconnected/unknown cannot claim account data or instruments; precision can remain unknown |
+| MAP-001 | Pure mapping of already-extracted MT5 metadata into domain models | PROVEN with deterministic fixtures only | `metadata_mapper.py`, 100% coverage, tests for exact symbol identity, currencies, precision, missing data and sensitive-field exclusion |
 | PORT-001 | Terminal observation port has only read methods | PROVEN at contract level | `tests/unit/test_terminal_observation.py` |
 | PORT-002 | Chart interaction port exposes only bounded chart actions | PROVEN at contract level | `tests/unit/test_terminal_observation.py` and `test_chart_interaction.py` |
-| GUI-001 | pywinauto, MSS, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52109060234 |
+| GUI-001 | pywinauto, MSS, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52109868137 |
 
 ## Terminal and broker discovery
 
 | ID | Required capability | Status | Required proof before acceptance |
 |---|---|---|---|
 | TERM-001 | Identify the already-running MT5 process, executable path, product/build, and exact window | NOT IMPLEMENTED | Windows integration test against a real terminal; reject similarly named unrelated processes and multiple-terminal ambiguity |
-| TERM-002 | Read connected state, broker company, trade server, and account currency | NOT LIVE-VERIFIED | Approved read-only adapter; compare each field with terminal/account UI; test disconnected, missing, and ambiguous account states |
-| TERM-003 | Enumerate the complete broker symbol catalogue and inspect exact symbol specifications | NOT IMPLEMENTED | Compare API catalogue count/names with terminal; include hidden/custom/non-FX symbols, suffixes, prefixes, disabled symbols, and incomplete metadata |
-| TERM-004 | Preserve base/profit/margin/quote currency distinctions | PARTIAL DOMAIN ONLY | API mapping tests; never infer quote currency from profit currency or symbol text; unknown values remain unknown |
+| TERM-002 | Read connected state, broker company, trade server, and account currency | MAPPING ONLY / NOT LIVE-VERIFIED | Connect approved read-only adapter to the real terminal; compare each field with terminal/account UI; test disconnected, missing, and ambiguous account states |
+| TERM-003 | Enumerate the complete broker symbol catalogue and inspect exact symbol specifications | MAPPING ONLY / NOT LIVE-VERIFIED | Compare API catalogue count/names with terminal; include hidden/custom/non-FX symbols, suffixes, prefixes, disabled symbols, and incomplete metadata |
+| TERM-004 | Preserve base/profit/margin/quote currency distinctions and unknown precision | DOMAIN + MAPPER PROVEN, SOURCE NOT LIVE-VERIFIED | Verify real API payload mapping; never infer quote currency from profit currency or symbol text; keep missing digits/point/tick/contract values unknown |
 | TERM-005 | Capture trading-session schedules and broker timezone semantics | BLOCKED / RESEARCH REQUIRED | Verify whether the chosen read API exposes schedules, not merely session activity counters; otherwise do not compute session-boundary levels from guesses |
 | TERM-006 | Freshness, provenance, reconnect and terminal-switch handling | NOT IMPLEMENTED | Timestamped snapshots; stale-data, terminal-switch, reconnection, and identity-change tests |
 | TERM-007 | Official MetaTrader5 Python API compatibility | DEFERRED SIDECAR CANDIDATE | PyPI 5.0.6231 is MIT; published Windows wheels are CPython 3.13/3.14, not 3.15, and have no PyPI provenance attestation. A separately locked Python 3.14 sidecar needs IPC isolation, method allowlist, dependency/security review, and live MT5 acceptance. |
@@ -84,8 +85,8 @@ The official Python API documents `terminal_info()`, `account_info()`, `symbols_
 
 | ID | Required capability | Status | Required proof before acceptance |
 |---|---|---|---|
-| SEC-001 | No automated order/position/account mutation | PROVEN AT CURRENT PORT BOUNDARY ONLY | Keep protocol allowlists; static scan and tests must reject order APIs if a MetaTrader package/sidecar is introduced |
-| SEC-002 | No credentials or account identifiers in domain, IPC, logs, or persistence | PARTIAL | Expand tests across all models, adapter payloads, subprocess arguments, logs and persistence |
+| SEC-001 | No automated order/position/account mutation | PROVEN AT CURRENT PORT AND MAPPER BOUNDARY ONLY | Keep protocol allowlists; static scan and tests must reject order APIs if a MetaTrader package/sidecar is introduced |
+| SEC-002 | No credentials or account identifiers in domain, IPC, logs, or persistence | PARTIAL / MAPPER TESTED | Expand tests across all models, adapter payloads, subprocess arguments, logs and persistence |
 | SEC-003 | Local-only operation; no cloud vision or external market feed | ARCHITECTURE CONSTRAINT | Dependency audit, network-egress review and runtime integration tests |
 | PLAT-001 | Supported Windows editions/builds/architecture | NOT FULLY DECLARED | Define and test minimum Windows version, x64 architecture, monitor/DPI conditions and terminal build range |
 | REL-001 | Adapter lifecycle, timeouts, cancellation, thread affinity and shutdown | NOT IMPLEMENTED | Resource lifecycle tests, hung process, timeout, cancellation, restart and cleanup acceptance |
