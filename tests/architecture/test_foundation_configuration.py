@@ -75,7 +75,10 @@ def test_windows_ci_covers_each_supported_python_series() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "runs-on: windows-latest" in workflow
     assert 'python-version: ["3.13", "3.14", "3.15"]' in workflow
-    assert 'uv sync --locked --python "${{ matrix.python-version }}" --extra desktop --group dev' in workflow
+    assert (
+        'uv sync --locked --python "${{ matrix.python-version }}" --extra desktop --group dev'
+        in workflow
+    )
 
 
 def test_ci_verifies_the_committed_lock_before_installation() -> None:
