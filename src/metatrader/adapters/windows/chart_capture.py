@@ -299,20 +299,6 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError("Timed out waiting for the visible MetaTrader main window")
             time.sleep(min(0.1, remaining))
 
-    @staticmethod
-    def _find_main_window(windows: list[_Window], window_api: _WindowPlacementApi) -> _Window:
-        matches = [
-            window
-            for window in windows
-            if window.class_name() == _MAIN_WINDOW_CLASS
-            and window_api.is_window_visible(window.handle)
-        ]
-        if len(matches) != 1:
-            raise ChartCaptureError(
-                f"Expected exactly one visible MetaTrader main window; found {len(matches)}"
-            )
-        return matches[0]
-
     @contextmanager
     def _temporarily_maximized(self, window: _Window) -> Iterator[None]:
         handle = window.handle
