@@ -23,7 +23,7 @@ class _NativeRect(ctypes.Structure):
     ]
 
 
-class WindowApi(Protocol):
+class _WindowApi(Protocol):
     def is_window(self, handle: int) -> bool: ...
 
     def get_top_window(self) -> int | None: ...
@@ -39,7 +39,7 @@ class WindowApi(Protocol):
     def get_window_bounds(self, handle: int) -> tuple[int, int, int, int] | None: ...
 
 
-class _CtypesWindowApi:
+class _Ctypes_WindowApi:
     def __init__(self) -> None:
         if sys.platform != "win32":
             raise OSError("Windows window inspection is unavailable on this platform")
@@ -129,12 +129,12 @@ class _CtypesWindowApi:
 class WindowOcclusionProbe:
     """Fail closed when a visible top-level window overlaps the target viewport."""
 
-    def __init__(self, api: WindowApi | None = None) -> None:
+    def __init__(self, api: _WindowApi | None = None) -> None:
         self._api = api
 
     def __call__(self, target_handle: int, viewport: ScreenRect) -> bool:
         try:
-            api = self._api if self._api is not None else _CtypesWindowApi()
+            api = self._api if self._api is not None else _Ctypes_WindowApi()
             if target_handle <= 0 or not api.is_window(target_handle):
                 return False
 
@@ -171,7 +171,7 @@ class WindowOcclusionProbe:
 
     def _walk_band(
         self,
-        api: WindowApi,
+        api: _WindowApi,
         first_handle: int | None,
         target_handle: int,
         viewport: ScreenRect,
@@ -190,7 +190,7 @@ class WindowOcclusionProbe:
         return False
 
     @staticmethod
-    def _occludes(api: WindowApi, handle: int, viewport: ScreenRect) -> bool:
+    def _occludes(api: _WindowApi, handle: int, viewport: ScreenRect) -> bool:
         if not api.is_window_visible(handle) or api.is_window_cloaked(handle):
             return False
         bounds = api.get_window_bounds(handle)
