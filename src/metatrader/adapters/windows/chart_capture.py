@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from pathlib import Path
     from types import TracebackType
 
-from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
 from metatrader.adapters.windows.window_occlusion import WindowOcclusionProbe
+from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
 
 _MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"

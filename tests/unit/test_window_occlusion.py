@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 
-from metatrader.application.ports.chart_interaction import ScreenRect
 from metatrader.adapters.windows import window_occlusion
 from metatrader.adapters.windows.window_occlusion import WindowOcclusionProbe
+from metatrader.application.ports.chart_interaction import ScreenRect
 
 _VIEWPORT = ScreenRect(left=100, top=100, width=100, height=100)
 

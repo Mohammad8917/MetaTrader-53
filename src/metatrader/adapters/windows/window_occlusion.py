@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import ctypes
 import sys
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from metatrader.application.ports.chart_interaction import ScreenRect
+if TYPE_CHECKING:
+    from metatrader.application.ports.chart_interaction import ScreenRect
 
 _GW_HWNDFIRST = 0
 _GW_HWNDNEXT = 2
