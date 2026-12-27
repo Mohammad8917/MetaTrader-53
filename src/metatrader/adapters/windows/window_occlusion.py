@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import ctypes
 import sys
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from metatrader.application.ports.chart_interaction import ScreenRect
@@ -62,6 +62,7 @@ class _Ctypes_WindowApi:
         ]
         self._user32.GetWindowRect.restype = ctypes.c_bool
 
+        self._dwmapi: Any | None
         try:
             self._dwmapi = ctypes.WinDLL("dwmapi", use_last_error=True)
         except OSError:
@@ -148,7 +149,7 @@ class WindowOcclusionProbe:
                 return False
 
             visited: set[int] = set()
-            current = first_topmost
+            current: int | None = first_topmost
             while current is not None and api.is_window_topmost(current):
                 if current == target_handle:
                     return True
