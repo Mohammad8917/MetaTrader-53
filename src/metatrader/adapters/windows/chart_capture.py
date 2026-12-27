@@ -56,6 +56,8 @@ class _Window(Protocol):
 class _Application(Protocol):
     def connect(self, *, path: str, timeout: float) -> None: ...
 
+    def start(self, cmd_line: str, timeout: float) -> _Application: ...
+
     def windows(self) -> list[_Window]: ...
 
 
@@ -103,7 +105,7 @@ class _PngEncoder(Protocol):
 
 
 class WindowsChartCaptureAdapter:
-    """Capture the single active MT5 chart without changing its on-screen state.
+    """Capture the single active MT5 chart, starting MT5 only when it is closed.
 
     The adapter never maximizes, moves, resizes, zooms, or focuses a window.
     It captures the chart subwindow's current screen rectangle as displayed.
@@ -118,6 +120,7 @@ class WindowsChartCaptureAdapter:
         screen_factory: _ScreenFactory | None = None,
         png_encoder: _PngEncoder | None = None,
         region_factory: _RegionFactory | None = None,
+        process_not_found_error: type[Exception] | None = None,
     ) -> None:
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be finite and positive")
@@ -134,6 +137,7 @@ class WindowsChartCaptureAdapter:
                 from mss import MSS
                 from mss.tools import to_png
                 from pywinauto import Application  # type: ignore[import-untyped]
+                from pywinauto.application import ProcessNotFoundError
             except ImportError as exc:
                 raise ChartCaptureError(
                     "Windows chart capture requires the optional desktop dependencies"
@@ -155,11 +159,14 @@ class WindowsChartCaptureAdapter:
                         top + height,
                     ),
                 )
+            if process_not_found_error is None:
+                process_not_found_error = ProcessNotFoundError
 
         self._application_factory = application_factory
         self._screen_factory = screen_factory
         self._png_encoder = png_encoder
         self._region_factory = region_factory
+        self._process_not_found_error = process_not_found_error
 
     def capture_chart(self) -> ChartCapture:
         """Capture the unique visible chart and return its observed identity."""
@@ -170,10 +177,21 @@ class WindowsChartCaptureAdapter:
 
         try:
             application = self._application_factory(backend="uia")
-            application.connect(
-                path=str(self._terminal_path),
-                timeout=self._timeout_seconds,
-            )
+            try:
+                application.connect(
+                    path=str(self._terminal_path),
+                    timeout=self._timeout_seconds,
+                )
+            except Exception as exc:
+                if (
+                    self._process_not_found_error is None
+                    or not isinstance(exc, self._process_not_found_error)
+                ):
+                    raise
+                application.start(
+                    cmd_line=str(self._terminal_path),
+                    timeout=self._timeout_seconds,
+                )
             main_window = self._find_main_window(application.windows())
             chart_window, identity = self._find_active_chart(main_window)
             rectangle = chart_window.rectangle()
