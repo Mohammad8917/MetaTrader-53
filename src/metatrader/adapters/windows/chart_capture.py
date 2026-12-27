@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -233,7 +234,7 @@ class WindowsChartCaptureAdapter:
                     cmd_line=str(self._terminal_path),
                     timeout=self._timeout_seconds,
                 )
-            main_window = self._find_main_window(application.windows(), self._window_placement_api)
+            main_window = self._wait_for_main_window(application)
             with self._temporarily_maximized(main_window):
                 _, identity = self._find_active_chart(main_window)
                 workspace = self._find_chart_workspace(main_window)
@@ -277,6 +278,28 @@ class WindowsChartCaptureAdapter:
             raise
         except Exception as exc:
             raise ChartCaptureError("Unable to capture the active MetaTrader chart") from exc
+
+    def _wait_for_main_window(self, application: _Application) -> _Window:
+        deadline = time.monotonic() + self._timeout_seconds
+        while True:
+            matches = [
+                window
+                for window in application.windows()
+                if window.class_name() == _MAIN_WINDOW_CLASS
+                and self._window_placement_api.is_window_visible(window.handle)
+            ]
+            if len(matches) == 1:
+                return matches[0]
+            if len(matches) > 1:
+                raise ChartCaptureError(
+                    f"Expected exactly one visible MetaTrader main window; found {len(matches)}"
+                )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ChartCaptureError(
+                    "Timed out waiting for the visible MetaTrader main window"
+                )
+            time.sleep(min(0.1, remaining))
 
     @staticmethod
     def _find_main_window(windows: list[_Window], window_api: _WindowPlacementApi) -> _Window:
