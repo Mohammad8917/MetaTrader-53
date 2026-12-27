@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import math
 from contextlib import contextmanager
+import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Iterator, Protocol, cast
@@ -64,7 +64,7 @@ class _Application(Protocol):
     def windows(self) -> list[_Window]: ...
 
 
-class _WindowPlacement = tuple[
+_WindowPlacement = tuple[
     int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]
 ]
 
