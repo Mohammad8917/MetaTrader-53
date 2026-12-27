@@ -296,9 +296,7 @@ class WindowsChartCaptureAdapter:
                 )
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise ChartCaptureError(
-                    "Timed out waiting for the visible MetaTrader main window"
-                )
+                raise ChartCaptureError("Timed out waiting for the visible MetaTrader main window")
             time.sleep(min(0.1, remaining))
 
     @staticmethod
