@@ -76,6 +76,22 @@ class RaisingWindowApi(FakeWindowApi):
         raise OSError("z-order query failed")
 
 
+class TargetBecomesTopmostApi(FakeWindowApi):
+    def __init__(self) -> None:
+        super().__init__(
+            topmost=[1, 20],
+            normal=[10],
+            bounds={1: (400, 400, 500, 500)},
+        )
+        self.target_checks = 0
+
+    def is_window_topmost(self, handle: int) -> bool:
+        if handle == 20:
+            self.target_checks += 1
+            return self.target_checks > 1
+        return super().is_window_topmost(handle)
+
+
 class FakeNativeFunction:
     def __init__(self, callback: Any) -> None:
         self.callback = callback
@@ -266,6 +282,41 @@ def test_probe_fails_closed_when_target_is_missing_from_z_order() -> None:
 
 def test_probe_fails_closed_on_z_order_cycle() -> None:
     api = CyclicWindowApi(normal=[10, 20])
+
+    assert not WindowOcclusionProbe(api)(20, _VIEWPORT)
+
+
+def test_probe_accepts_target_that_moves_into_topmost_band_during_check() -> None:
+    api = TargetBecomesTopmostApi()
+
+    assert WindowOcclusionProbe(api)(20, _VIEWPORT)
+
+
+def test_probe_fails_closed_on_topmost_z_order_cycle() -> None:
+    api = CyclicWindowApi(
+        topmost=[1],
+        normal=[20],
+        bounds={1: (400, 400, 500, 500)},
+    )
+
+    assert not WindowOcclusionProbe(api)(20, _VIEWPORT)
+
+
+def test_probe_fails_closed_on_non_topmost_z_order_cycle() -> None:
+    api = CyclicWindowApi(
+        normal=[10, 20],
+        bounds={10: (400, 400, 500, 500)},
+    )
+
+    assert not WindowOcclusionProbe(api)(20, _VIEWPORT)
+
+
+def test_probe_fails_closed_when_target_is_not_reached_in_window_band() -> None:
+    api = FakeWindowApi(
+        normal=[10],
+        bounds={10: (400, 400, 500, 500)},
+        extra_valid={20},
+    )
 
     assert not WindowOcclusionProbe(api)(20, _VIEWPORT)
 

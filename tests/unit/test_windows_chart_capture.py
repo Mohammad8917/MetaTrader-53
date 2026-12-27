@@ -447,6 +447,58 @@ def test_capture_chart_discards_pixels_if_occlusion_changes_during_capture(
     assert screen.region is not None
 
 
+def test_capture_chart_rejects_child_popup_that_appears_during_capture(
+    tmp_path: Path,
+) -> None:
+    chart = FakeWindow(name="XAUUSD.,Weekly", handle=101)
+    main = FakeWindow(
+        name="MT5",
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart],
+    )
+    adapter, _, screen = make_adapter(tmp_path, main_windows=[main])
+    original_grab = screen.grab
+
+    def add_popup(region: FakeRegion) -> FakeScreenshot:
+        main._children.append(
+            FakeWindow(
+                name="Popup",
+                control_type="ToolTip",
+                handle=303,
+                rectangle=FakeRectangle(150, 150, 260, 260),
+            )
+        )
+        return original_grab(region)
+
+    screen.grab = add_popup
+
+    with pytest.raises(ChartCaptureError, match="child popup appeared"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_child_overlay_with_invalid_bounds(
+    tmp_path: Path,
+) -> None:
+    chart = FakeWindow(name="XAUUSD.,Weekly", handle=101)
+    popup = FakeWindow(
+        name="Malformed popup",
+        control_type="Dialog",
+        handle=303,
+        rectangle=FakeRectangle(150, 150, 150, 260),
+    )
+    main = FakeWindow(
+        name="MT5",
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart, popup],
+    )
+    adapter, _, screen = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="child popup"):
+        adapter.capture_chart()
+
+    assert screen.region is None
+
+
 def test_capture_chart_rejects_visible_child_popup_over_workspace(
     tmp_path: Path,
 ) -> None:
