@@ -235,8 +235,9 @@ class WindowsChartCaptureAdapter:
                 )
             main_window = self._find_main_window(application.windows(), self._window_placement_api)
             with self._temporarily_maximized(main_window):
-                chart_window, identity = self._find_active_chart(main_window)
-                rectangle = chart_window.rectangle()
+                _, identity = self._find_active_chart(main_window)
+                workspace = self._find_chart_workspace(main_window)
+                rectangle = workspace.rectangle()
                 viewport = ScreenRect(
                     left=rectangle.left,
                     top=rectangle.top,
@@ -318,6 +319,22 @@ class WindowsChartCaptureAdapter:
             yield
         finally:
             self._window_placement_api.set_window_placement(handle, placement)
+
+    @staticmethod
+    def _find_chart_workspace(main_window: _Window) -> _Window:
+        matches = [
+            control
+            for control in main_window.descendants()
+            if control.element_info.control_type == "Pane"
+            and control.element_info.name.strip() == "Workspace"
+            and control.is_visible()
+        ]
+        if len(matches) != 1:
+            raise ChartCaptureError(
+                "Expected exactly one visible MetaTrader chart workspace; "
+                f"found {len(matches)}"
+            )
+        return matches[0]
 
     @classmethod
     def _find_active_chart(cls, main_window: _Window) -> tuple[_Window, _ChartIdentity]:
