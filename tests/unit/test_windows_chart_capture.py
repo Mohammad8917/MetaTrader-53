@@ -94,7 +94,9 @@ class FakeWindowPlacementApi:
     def __init__(
         self,
         *,
-        placements: dict[int, tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]]],
+        placements: dict[
+            int, tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]]
+        ],
         visible_handles: set[int],
     ) -> None:
         self.placements = placements
@@ -193,9 +195,7 @@ def make_adapter(
             )
             for window in selected_main_windows
         },
-        visible_handles={
-            window.handle for window in selected_main_windows if window._visible
-        },
+        visible_handles={window.handle for window in selected_main_windows if window._visible},
     )
     application.connect_error = connect_error
     application.start_error = start_error
@@ -598,7 +598,6 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
         assert adapter._png_encoder is base._png_encoder
     if missing_factory != "region":
         assert adapter._region_factory is base._region_factory
-
 
 
 @pytest.mark.parametrize("show_command", [1, 2, 3])
