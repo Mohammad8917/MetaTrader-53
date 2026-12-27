@@ -4,6 +4,10 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 _CURRENCY_CODE = re.compile(r"[A-Z0-9]{3,12}\Z")
 

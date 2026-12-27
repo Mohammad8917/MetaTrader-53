@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from metatrader.domain.market_data.terminal_context import (
-    InstrumentDescriptor,
-    TerminalSnapshot,
-)
+if TYPE_CHECKING:
+    from metatrader.domain.market_data.terminal_context import (
+        InstrumentDescriptor,
+        TerminalSnapshot,
+    )
 
 
 class TerminalObservationPort(Protocol):
