@@ -330,6 +330,7 @@ def test_adapter_reports_missing_optional_dependencies(
     with pytest.raises(ChartCaptureError, match="optional desktop dependencies"):
         WindowsChartCaptureAdapter(terminal)
 
+
 @pytest.mark.parametrize("title", [",H1", "EURUSD,"])
 def test_capture_chart_rejects_empty_chart_identity(tmp_path: Path, title: str) -> None:
     main = FakeWindow(
