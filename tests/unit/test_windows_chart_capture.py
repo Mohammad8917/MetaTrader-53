@@ -383,6 +383,7 @@ def test_capture_chart_discards_image_when_workspace_geometry_changes_during_cap
     with pytest.raises(ChartCaptureError, match="geometry changed during capture"):
         adapter.capture_chart()
 
+
 def test_capture_chart_discards_image_when_chart_identity_changes_during_capture(
     tmp_path: Path,
 ) -> None:
