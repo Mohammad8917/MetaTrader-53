@@ -65,7 +65,11 @@ def test_python_source_paths_use_pep8_module_names() -> None:
 
 def test_test_modules_follow_pytest_discovery_convention() -> None:
     test_root = ROOT / "tests"
-    invalid = [path.as_posix() for path in test_root.rglob("*.py") if not path.name.startswith("test_")]
+    invalid = [
+        path.as_posix()
+        for path in test_root.rglob("*.py")
+        if not path.name.startswith("test_")
+    ]
     assert invalid == []
 
 
