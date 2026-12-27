@@ -1,0 +1,364 @@
+from __future__ import annotations
+
+import builtins
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from metatrader.adapters.windows.chart_capture import (
+    ChartCaptureError,
+    WindowsChartCaptureAdapter,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class FakeRectangle:
+    left: int
+    top: int
+    right: int
+    bottom: int
+
+
+@dataclass(frozen=True, slots=True)
+class FakeElementInfo:
+    control_type: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class FakeSize:
+    width: int
+    height: int
+
+
+@dataclass(frozen=True, slots=True)
+class FakeScreenshot:
+    rgb: bytes
+    size: FakeSize
+
+
+class FakeWindow:
+    def __init__(
+        self,
+        *,
+        name: str = "",
+        control_type: str = "Window",
+        visible: bool = True,
+        focused: bool = False,
+        window_class: str = "ChartWindow",
+        rectangle: FakeRectangle = FakeRectangle(12, 76, 616, 437),
+        children: list[FakeWindow] | None = None,
+    ) -> None:
+        self.element_info = FakeElementInfo(control_type, name)
+        self._visible = visible
+        self._focused = focused
+        self._class = window_class
+        self._rectangle = rectangle
+        self._children = children or []
+
+    def class_name(self) -> str:
+        return self._class
+
+    def descendants(self) -> list[FakeWindow]:
+        return self._children
+
+    def has_focus(self) -> bool:
+        return self._focused
+
+    def is_visible(self) -> bool:
+        return self._visible
+
+    def rectangle(self) -> FakeRectangle:
+        return self._rectangle
+
+
+class FakeApplication:
+    def __init__(self, windows: list[FakeWindow]) -> None:
+        self._windows = windows
+        self.connected_path: str | None = None
+        self.connected_timeout: float | None = None
+
+    def connect(self, *, path: str, timeout: float) -> None:
+        self.connected_path = path
+        self.connected_timeout = timeout
+
+    def windows(self) -> list[FakeWindow]:
+        return self._windows
+
+
+class FakeScreen:
+    def __init__(self, screenshot: FakeScreenshot) -> None:
+        self.screenshot = screenshot
+        self.region: dict[str, int] | None = None
+
+    def __enter__(self) -> FakeScreen:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def grab(self, monitor: dict[str, int]) -> FakeScreenshot:
+        self.region = monitor
+        return self.screenshot
+
+
+def make_adapter(
+    tmp_path: Path,
+    *,
+    main_windows: list[FakeWindow] | None = None,
+    screenshot: FakeScreenshot = FakeScreenshot(b"rgb", FakeSize(604, 361)),
+    png: bytes = b"\x89PNG\r\n\x1a\nencoded-image",
+    screen: FakeScreen | None = None,
+) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    chart = FakeWindow(name="XAUUSD.,Weekly")
+    main = FakeWindow(
+        name="MT5",
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart],
+    )
+    application = FakeApplication(main_windows if main_windows is not None else [main])
+    capture_screen = screen or FakeScreen(screenshot)
+
+    def application_factory(*, backend: str) -> FakeApplication:
+        assert backend == "uia"
+        return application
+
+    def screen_factory() -> FakeScreen:
+        return capture_screen
+
+    def png_encoder(rgb: bytes, size: FakeSize) -> bytes:
+        assert rgb == screenshot.rgb
+        assert size == screenshot.size
+        return png
+
+    adapter = WindowsChartCaptureAdapter(
+        terminal,
+        application_factory=cast(object, application_factory),  # type: ignore[arg-type]
+        screen_factory=cast(object, screen_factory),  # type: ignore[arg-type]
+        png_encoder=cast(object, png_encoder),  # type: ignore[arg-type]
+    )
+    return adapter, application, capture_screen
+
+
+def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) -> None:
+    adapter, application, screen = make_adapter(tmp_path)
+
+    capture = adapter.capture_chart()
+
+    assert application.connected_path == str(tmp_path / "terminal64.exe")
+    assert application.connected_timeout == 5.0
+    assert capture.symbol == "XAUUSD."
+    assert capture.timeframe == "Weekly"
+    assert capture.viewport.left == 12
+    assert capture.viewport.top == 76
+    assert capture.viewport.width == 604
+    assert capture.viewport.height == 361
+    assert capture.image_png.startswith(b"\x89PNG\r\n\x1a\n")
+    assert capture.captured_at.tzinfo is not None
+    assert screen.region == {"left": 12, "top": 76, "width": 604, "height": 361}
+
+
+def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
+    hidden_chart = FakeWindow(name="EURUSD,H1", visible=False)
+    non_window = FakeWindow(name="EURUSD,H1", control_type="Pane")
+    chart = FakeWindow(name="[GBPUSD.a,H4]")
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[hidden_chart, non_window, chart],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "GBPUSD.a"
+    assert capture.timeframe == "H4"
+
+
+def test_capture_chart_uses_the_unique_focused_chart_when_multiple_exist(
+    tmp_path: Path,
+) -> None:
+    first = FakeWindow(name="EURUSD,H1")
+    focused = FakeWindow(name="XAUUSD.,D1", focused=True)
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[first, focused],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "XAUUSD."
+    assert capture.timeframe == "D1"
+
+
+@pytest.mark.parametrize("main_windows", [[], [FakeWindow()], [
+    FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
+    FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),
+]])
+def test_capture_chart_rejects_missing_or_ambiguous_main_window(
+    tmp_path: Path, main_windows: list[FakeWindow]
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path, main_windows=main_windows)
+
+    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader main window"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_chart_ambiguity_without_unique_focus(tmp_path: Path) -> None:
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[FakeWindow(name="EURUSD,H1"), FakeWindow(name="XAUUSD.,D1")],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="identity is ambiguous"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_no_readable_chart(tmp_path: Path) -> None:
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[FakeWindow(name="unlabelled chart")],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="No visible chart"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_missing_terminal_executable(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+    adapter._terminal_path = tmp_path / "missing.exe"
+
+    with pytest.raises(ChartCaptureError, match="does not exist"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_mss_dimension_mismatch(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(
+        tmp_path,
+        screenshot=FakeScreenshot(b"rgb", FakeSize(603, 361)),
+    )
+
+    with pytest.raises(ChartCaptureError, match="dimensions different"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_invalid_png_encoder_output(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(tmp_path, png=b"not-a-png")
+
+    with pytest.raises(ChartCaptureError, match="valid PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_wraps_unexpected_capture_errors(tmp_path: Path) -> None:
+    adapter, _, screen = make_adapter(tmp_path)
+
+    def fail_grab(_: dict[str, int]) -> FakeScreenshot:
+        raise OSError("display unavailable")
+
+    screen.grab = fail_grab  # type: ignore[method-assign]
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize("timeout", [0.0, -1.0, float("inf"), float("nan")])
+def test_adapter_requires_finite_positive_timeout(tmp_path: Path, timeout: float) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+
+    with pytest.raises(ValueError, match="finite and positive"):
+        WindowsChartCaptureAdapter(
+            terminal,
+            timeout_seconds=timeout,
+            application_factory=cast(object, lambda **_: None),  # type: ignore[arg-type]
+            screen_factory=cast(object, lambda: None),  # type: ignore[arg-type]
+            png_encoder=cast(object, lambda *_: b""),  # type: ignore[arg-type]
+        )
+
+
+def test_adapter_loads_real_optional_dependencies_when_not_injected(
+    tmp_path: Path,
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+
+    adapter = WindowsChartCaptureAdapter(terminal)
+
+    assert adapter._terminal_path == terminal
+
+
+def test_adapter_reports_missing_optional_dependencies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    original_import = builtins.__import__
+
+    def unavailable_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == "mss":
+            raise ImportError("MSS unavailable")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", unavailable_import)
+
+    with pytest.raises(ChartCaptureError, match="optional desktop dependencies"):
+        WindowsChartCaptureAdapter(terminal)
+
+@pytest.mark.parametrize("title", [",H1", "EURUSD,"])
+def test_capture_chart_rejects_empty_chart_identity(tmp_path: Path, title: str) -> None:
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[FakeWindow(name=title)],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="No visible chart"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_hidden_main_window(tmp_path: Path) -> None:
+    hidden_main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        visible=False,
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[hidden_main])
+
+    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader main window"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize(
+    "screenshot",
+    [
+        FakeScreenshot(b"rgb", FakeSize(604, 360)),
+        FakeScreenshot(b"rgb", FakeSize(603, 361)),
+    ],
+)
+def test_capture_chart_rejects_each_dimension_mismatch(
+    tmp_path: Path, screenshot: FakeScreenshot
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path, screenshot=screenshot)
+
+    with pytest.raises(ChartCaptureError, match="dimensions different"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_negative_screen_origin(tmp_path: Path) -> None:
+    chart = FakeWindow(
+        name="XAUUSD.,Weekly",
+        rectangle=FakeRectangle(-1, 76, 616, 437),
+    )
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
