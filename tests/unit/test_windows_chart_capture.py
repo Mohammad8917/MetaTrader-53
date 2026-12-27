@@ -142,11 +142,7 @@ def _make_png(width: int, height: int, *, grayscale: bool = False) -> bytes:
 
 def _png_chunk(kind: bytes, payload: bytes) -> bytes:
     body = kind + payload
-    return (
-        struct.pack(">I", len(payload))
-        + body
-        + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
-    )
+    return struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
 
 
 class FakeWin32Function:
