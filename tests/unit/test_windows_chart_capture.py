@@ -140,6 +140,7 @@ def make_adapter(
     screen: FakeScreen | None = None,
     connect_error: Exception | None = None,
     start_error: Exception | None = None,
+    process_not_found_error: type[Exception] | None = FakeProcessNotFoundError,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
     terminal = tmp_path / "terminal64.exe"
     terminal.touch()
@@ -175,7 +176,7 @@ def make_adapter(
         screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
         png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
         region_factory=cast("object", region_factory),  # type: ignore[arg-type]
-        process_not_found_error=FakeProcessNotFoundError,
+        process_not_found_error=process_not_found_error,
     )
     return adapter, application, capture_screen
 
@@ -191,6 +192,19 @@ def test_capture_chart_starts_terminal_when_process_is_not_found(tmp_path: Path)
     assert capture.symbol == "XAUUSD."
     assert application.started_command == str(tmp_path / "terminal64.exe")
     assert application.started_timeout == 5.0
+
+
+def test_capture_chart_fails_closed_without_process_error_classifier(tmp_path: Path) -> None:
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        connect_error=FakeProcessNotFoundError("terminal is closed"),
+        process_not_found_error=None,
+    )
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+    assert application.started_command is None
 
 
 def test_capture_chart_does_not_start_terminal_for_other_connection_errors(
