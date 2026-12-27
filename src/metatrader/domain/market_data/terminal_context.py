@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-_CURRENCY_CODE = re.compile(r"[A-Z0-9]{3,12}\\Z")
+_CURRENCY_CODE = re.compile(r"[A-Z0-9]{3,12}\Z")
 
 
 def _normalize_currency(value: str | None, field_name: str) -> str | None:
