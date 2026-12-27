@@ -110,6 +110,7 @@ def test_desktop_extra_is_exactly_pinned() -> None:
     project = _project_config()["project"]
     assert project["optional-dependencies"]["desktop"] == [
         "mss==10.2.0",
+        "numpy==2.5.5",
         "opencv-python-headless==5.1.0.95",
         "pywinauto==0.6.9",
     ]

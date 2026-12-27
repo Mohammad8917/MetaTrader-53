@@ -140,6 +140,15 @@ def _make_png(width: int, height: int, *, grayscale: bool = False) -> bytes:
     return encoded.tobytes()
 
 
+def _png_chunk(kind: bytes, payload: bytes) -> bytes:
+    body = kind + payload
+    return (
+        struct.pack(">I", len(payload))
+        + body
+        + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+    )
+
+
 class FakeWin32Function:
     def __init__(self, result: object) -> None:
         self.result = result
@@ -517,6 +526,170 @@ def test_capture_chart_rejects_mss_dimension_mismatch(tmp_path: Path) -> None:
         adapter.capture_chart()
 
 
+def test_capture_chart_rejects_valid_signature_but_short_png(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(
+        tmp_path,
+        png=chart_capture_module._PNG_SIGNATURE + b"short",
+    )
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize(
+    ("offset", "replacement"),
+    [(8, b"\x00\x00\x00\x0c"), (12, b"JHDR")],
+)
+def test_capture_chart_rejects_invalid_ihdr_header(
+    tmp_path: Path,
+    offset: int,
+    replacement: bytes,
+) -> None:
+    image_png = bytearray(_make_png(1366, 360))
+    image_png[offset : offset + 4] = replacement
+    adapter, _, _ = make_adapter(tmp_path, png=bytes(image_png))
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_truncated_chunk_header(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(tmp_path, png=_make_png(1366, 360)[:-1])
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_chunk_length_beyond_buffer(tmp_path: Path) -> None:
+    image_png = bytearray(_make_png(1366, 360))
+    idat_type_offset = image_png.index(b"IDAT")
+    struct.pack_into(">I", image_png, idat_type_offset - 4, 0xFFFFFFFF)
+    adapter, _, _ = make_adapter(tmp_path, png=bytes(image_png))
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_duplicate_ihdr_chunk(tmp_path: Path) -> None:
+    image_png = _make_png(1366, 360)
+    idat_type_offset = image_png.index(b"IDAT")
+    idat_length = struct.unpack_from(">I", image_png, idat_type_offset - 4)[0]
+    idat_start = idat_type_offset + 4
+    idat_end = idat_start + idat_length
+    ihdr = image_png[8 : idat_type_offset - 4]
+    idat = image_png[idat_type_offset - 4 : idat_end + 4]
+    iend = image_png[idat_end + 4 :]
+    duplicate_ihdr = image_png[:8] + ihdr + ihdr + idat + iend
+    adapter, _, _ = make_adapter(tmp_path, png=duplicate_ihdr)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_png_without_idat_chunk(tmp_path: Path) -> None:
+    image_png = _make_png(1366, 360)
+    idat_type_offset = image_png.index(b"IDAT")
+    idat_length = struct.unpack_from(">I", image_png, idat_type_offset - 4)[0]
+    idat_start = idat_type_offset + 4
+    idat_end = idat_start + idat_length
+    without_idat = image_png[: idat_type_offset - 4] + image_png[idat_end + 4 :]
+    adapter, _, _ = make_adapter(tmp_path, png=without_idat)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_png_with_trailing_bytes_after_iend(tmp_path: Path) -> None:
+    adapter, _, _ = make_adapter(tmp_path, png=_make_png(1366, 360) + b"trailing")
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_nonzero_iend_chunk_length(tmp_path: Path) -> None:
+    image_png = _make_png(1366, 360)
+    idat_type_offset = image_png.index(b"IDAT")
+    idat_length = struct.unpack_from(">I", image_png, idat_type_offset - 4)[0]
+    idat_end = idat_type_offset + 4 + idat_length
+    iend_start = idat_end + 4
+    malformed = image_png[:iend_start] + _png_chunk(b"IEND", b"x")
+    adapter, _, _ = make_adapter(tmp_path, png=malformed)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize("missing_module", ["cv2", "numpy"])
+def test_capture_chart_fails_closed_when_png_dependencies_are_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    missing_module: str,
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path, png=_make_png(1366, 360))
+    original_import = builtins.__import__
+
+    def guarded_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == missing_module:
+            raise ImportError(f"{missing_module} unavailable")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+
+    with pytest.raises(ChartCaptureError, match="locked OpenCV and NumPy"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_opencv_decoder_exception(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+
+    def fail_decode(*_args: object, **_kwargs: object) -> object:
+        raise cv2.error("decoder failed")
+
+    monkeypatch.setattr(cv2, "imdecode", fail_decode)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize(
+    "decoded",
+    [None, np.empty((0, 0, 3), dtype=np.uint8)],
+)
+def test_capture_chart_rejects_empty_decoded_image(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    decoded: np.ndarray | None,
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+    monkeypatch.setattr(cv2, "imdecode", lambda *_args: decoded)
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize(
+    "decoded_shape",
+    [(359, 1366, 3), (360, 1365, 3), (360, 1366, 4), (360, 1366)],
+)
+def test_capture_chart_rejects_decoded_image_shape_mismatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    decoded_shape: tuple[int, ...],
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+    monkeypatch.setattr(
+        cv2,
+        "imdecode",
+        lambda *_args: np.zeros(decoded_shape, dtype=np.uint8),
+    )
+
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
+        adapter.capture_chart()
+
+
 def test_capture_chart_rejects_png_with_corrupt_chunk_crc(tmp_path: Path) -> None:
     corrupted = bytearray(_make_png(1366, 360))
     corrupted[-1] ^= 0x01
@@ -557,22 +730,14 @@ def test_capture_chart_rejects_png_with_non_contiguous_idat_chunks(tmp_path: Pat
     idat_data = image_png[idat_start:idat_end]
     split = len(idat_data) // 2
 
-    def chunk(kind: bytes, payload: bytes) -> bytes:
-        body = kind + payload
-        return (
-            struct.pack(">I", len(payload))
-            + body
-            + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
-        )
-
     ihdr = image_png[8 : idat_type_offset - 4]
     iend = image_png[idat_end + 4 :]
     non_contiguous = (
         image_png[:8]
         + ihdr
-        + chunk(b"IDAT", idat_data[:split])
-        + chunk(b"tEXt", b"k\x00v")
-        + chunk(b"IDAT", idat_data[split:])
+        + _png_chunk(b"IDAT", idat_data[:split])
+        + _png_chunk(b"tEXt", b"k\x00v")
+        + _png_chunk(b"IDAT", idat_data[split:])
         + iend
     )
     adapter, _, _ = make_adapter(tmp_path, png=non_contiguous)
@@ -601,7 +766,7 @@ def test_capture_chart_rejects_corrupt_idat_payload_even_with_valid_crc(
 def test_capture_chart_rejects_invalid_png_encoder_output(tmp_path: Path) -> None:
     adapter, _, _ = make_adapter(tmp_path, png=b"not-a-png")
 
-    with pytest.raises(ChartCaptureError, match="valid PNG"):
+    with pytest.raises(ChartCaptureError, match="valid RGB PNG"):
         adapter.capture_chart()
 
 

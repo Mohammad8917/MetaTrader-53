@@ -59,7 +59,6 @@ def _validate_png_image(image_png: bytes, expected_width: int, expected_height: 
         return False
 
     offset = 8
-    chunk_index = 0
     idat_seen = False
     idat_closed = False
     iend_seen = False
@@ -77,10 +76,7 @@ def _validate_png_image(image_png: bytes, expected_width: int, expected_height: 
         if stored_crc != actual_crc:
             return False
 
-        if chunk_index == 0:
-            if chunk_type != b"IHDR" or chunk_length != 13:
-                return False
-        elif chunk_type == b"IHDR":
+        if chunk_type == b"IHDR" and offset != 8:
             return False
 
         if chunk_type == b"IDAT":
@@ -97,7 +93,6 @@ def _validate_png_image(image_png: bytes, expected_width: int, expected_height: 
             break
 
         offset = chunk_end
-        chunk_index += 1
 
     if not iend_seen:
         return False
