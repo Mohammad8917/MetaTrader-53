@@ -56,7 +56,7 @@ CaptureScope = Literal["workspace"]
 
 @dataclass(frozen=True, slots=True)
 class ChartCapture:
-    """One-chart Workspace image; viewport is capture bounds, not plot-area bounds."""
+    """One-chart Workspace image; viewport is not plot-area bounds; captured_at follows MSS acquisition."""
 
     image_png: bytes
     captured_at: datetime

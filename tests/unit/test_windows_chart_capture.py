@@ -419,6 +419,62 @@ def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
     assert capture.timeframe == "H4"
 
 
+def test_capture_chart_rejects_concurrent_capture_transaction(
+    tmp_path: Path,
+) -> None:
+    adapter, _, screen = make_adapter(tmp_path)
+
+    with chart_capture_module._CAPTURE_LOCK:
+        with pytest.raises(ChartCaptureError, match="already in progress"):
+            adapter.capture_chart()
+
+    assert screen.region is None
+
+
+@pytest.mark.parametrize("window_state", ["hidden", "minimized"])
+def test_capture_chart_rejects_window_state_change_during_capture(
+    tmp_path: Path,
+    window_state: str,
+) -> None:
+    adapter, application, screen = make_adapter(tmp_path)
+    main_window = application.windows()[0]
+    original_grab = screen.grab
+
+    def change_window_state(region: FakeRegion) -> FakeScreenshot:
+        screenshot = original_grab(region)
+        if window_state == "hidden":
+            main_window._visible = False
+        else:
+            main_window._minimized = True
+        return screenshot
+
+    screen.grab = change_window_state
+
+    with pytest.raises(ChartCaptureError, match="no longer visible and restored"):
+        adapter.capture_chart()
+
+
+def test_capture_timestamp_is_recorded_after_mss_returns(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    adapter, _, screen = make_adapter(tmp_path)
+    expected = datetime(2026, 12, 27, tzinfo=UTC)
+
+    class CaptureClock:
+        @staticmethod
+        def now(tz: object) -> datetime:
+            assert tz is UTC
+            assert screen.region is not None
+            return expected
+
+    monkeypatch.setattr(chart_capture_module, "datetime", CaptureClock)
+
+    capture = adapter.capture_chart()
+
+    assert capture.captured_at == expected
+
+
 def test_capture_chart_rejects_occlusion_before_grabbing_pixels(
     tmp_path: Path,
 ) -> None:

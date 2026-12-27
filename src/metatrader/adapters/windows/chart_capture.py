@@ -8,6 +8,7 @@ import struct
 import sys
 import time
 import zlib
+from threading import Lock
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol, cast
@@ -22,6 +23,7 @@ from metatrader.application.ports.chart_interaction import ChartCapture, ScreenR
 
 _MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_CAPTURE_LOCK = Lock()
 
 
 def _is_per_monitor_v2_dpi_aware() -> bool:
@@ -276,6 +278,15 @@ class WindowsChartCaptureAdapter:
         self._region_factory = region_factory
 
     def capture_chart(self) -> ChartCapture:
+        """Serialize one read-only capture transaction across adapter instances."""
+        if not _CAPTURE_LOCK.acquire(blocking=False):
+            raise ChartCaptureError("Another chart capture transaction is already in progress")
+        try:
+            return self._capture_chart_locked()
+        finally:
+            _CAPTURE_LOCK.release()
+
+    def _capture_chart_locked(self) -> ChartCapture:
         """Capture a visible chart without starting or changing the terminal."""
         if not self._dpi_awareness_probe():
             raise ChartCaptureError(
@@ -302,6 +313,7 @@ class WindowsChartCaptureAdapter:
 
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
+                self._require_main_window_visible(main_window)
                 if self._has_visible_child_overlay(main_window, chart_window, viewport):
                     raise ChartCaptureError("A visible child popup overlaps the chart workspace")
                 if not self._occlusion_probe(main_window.handle, viewport):
@@ -315,6 +327,7 @@ class WindowsChartCaptureAdapter:
                     height=viewport.height,
                 )
                 screenshot = screen.grab(region)
+                captured_at = datetime.now(UTC)
                 if (
                     screenshot.size.width != viewport.width
                     or screenshot.size.height != viewport.height
@@ -325,6 +338,7 @@ class WindowsChartCaptureAdapter:
                 image_png = self._png_encoder(screenshot.rgb, screenshot.size)
 
             # Workspace pixels are not chart-child pixels; revalidate provenance before return.
+            self._require_main_window_visible(main_window)
             _, current_identity = self._find_active_chart(main_window)
             current_rectangle = self._find_chart_workspace(main_window).rectangle()
             if current_identity != identity:
@@ -355,7 +369,7 @@ class WindowsChartCaptureAdapter:
 
             return ChartCapture(
                 image_png=image_png,
-                captured_at=datetime.now(UTC),
+                captured_at=captured_at,
                 symbol=identity.symbol,
                 timeframe=identity.timeframe,
                 viewport=viewport,
@@ -365,6 +379,13 @@ class WindowsChartCaptureAdapter:
             raise
         except Exception as exc:
             raise ChartCaptureError("Unable to capture the active MetaTrader chart") from exc
+
+    @staticmethod
+    def _require_main_window_visible(main_window: _Window) -> None:
+        if not main_window.is_visible() or main_window.is_minimized():
+            raise ChartCaptureError(
+                "MetaTrader main window is no longer visible and restored"
+            )
 
     @staticmethod
     def _has_visible_child_overlay(
