@@ -51,15 +51,23 @@ class ScreenRect:
             raise ValueError("Screen rectangle dimensions must be positive")
 
 
+CaptureScope = Literal["workspace"]
+
+
 @dataclass(frozen=True, slots=True)
 class ChartCapture:
+    """One-chart Workspace image; viewport is capture bounds, not plot-area bounds."""
+
     image_png: bytes
     captured_at: datetime
     symbol: str
     timeframe: str
     viewport: ScreenRect
+    capture_scope: CaptureScope = "workspace"
 
     def __post_init__(self) -> None:
+        if self.capture_scope != "workspace":
+            raise ValueError("Current chart capture scope must be workspace")
         if not self.image_png:
             raise ValueError("Chart capture must contain image bytes")
         if not self.symbol.strip() or not self.timeframe.strip():
@@ -69,10 +77,10 @@ class ChartCapture:
 
 
 class ChartInteractionPort(Protocol):
-    """Bounded human-style interaction with the active MT5 chart; no trade execution."""
+    """Bounded human-style interaction with MT5; no trade execution."""
 
     def capture_chart(self) -> ChartCapture:
-        """Capture the active chart region and its observed identity."""
+        """Capture a single-chart Workspace; the image is not guaranteed plot-only."""
 
     def focus_chart(self) -> None:
         """Focus the verified active chart."""

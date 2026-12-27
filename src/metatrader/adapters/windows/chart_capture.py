@@ -359,6 +359,7 @@ class WindowsChartCaptureAdapter:
                 symbol=identity.symbol,
                 timeframe=identity.timeframe,
                 viewport=viewport,
+                capture_scope="workspace",
             )
         except ChartCaptureError:
             raise
