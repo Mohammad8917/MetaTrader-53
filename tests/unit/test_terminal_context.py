@@ -1,5 +1,5 @@
 from dataclasses import fields
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 from decimal import Decimal
 
 import pytest
@@ -151,13 +151,13 @@ def test_terminal_context_does_not_store_account_credentials() -> None:
 
 
 class _NoOffsetTimezone(tzinfo):
-    def utcoffset(self, dt: datetime | None):
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
         return None
 
-    def dst(self, dt: datetime | None):
+    def dst(self, dt: datetime | None) -> timedelta | None:
         return None
 
-    def tzname(self, dt: datetime | None):
+    def tzname(self, dt: datetime | None) -> str | None:
         return "no-offset"
 
 
