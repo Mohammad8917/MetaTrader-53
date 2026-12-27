@@ -91,9 +91,7 @@ def test_strict_flag_validation() -> None:
 
 def test_bar_validation() -> None:
     with pytest.raises(TypeError, match="datetime"):
-        OHLCBar(
-            "bad", Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"), True
-        )  # type: ignore[arg-type]
+        OHLCBar("bad", Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"), True)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="timezone-aware"):
         OHLCBar(datetime(2026, 1, 1), Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"), True)
     with pytest.raises(TypeError, match="Decimal"):
@@ -130,9 +128,7 @@ def test_provisional_bar_cannot_confirm_a_pivot() -> None:
 
 def test_bar_closed_flag_must_be_boolean() -> None:
     with pytest.raises(TypeError, match="is_closed"):
-        OHLCBar(
-            BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), 1
-        )  # type: ignore[arg-type]
+        OHLCBar(BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), 1)  # type: ignore[arg-type]
 
 
 def test_confirmed_pivot_rejects_invalid_kind_time_price_and_indices() -> None:
@@ -175,7 +171,6 @@ def test_confirmed_pivot_rejects_non_decimal_and_boolean_confirmation_index() ->
         ConfirmedPivot(**(valid | {"confirmation_index": True}))
 
 
-
 def test_confirmed_pivot_event_is_not_rewritten_by_later_bars() -> None:
     detector = ConfirmedPivotDetector(1, 1)
     detector.update(bar(0, "8", "7"))
@@ -187,8 +182,6 @@ def test_confirmed_pivot_event_is_not_rewritten_by_later_bars() -> None:
     detector.update(bar(4, "8", "10"))
     assert confirmed == first[0]
     assert (confirmed.pivot_index, confirmed.confirmation_index) == (1, 2)
-
-
 
 def test_candidate_must_dominate_both_preceding_and_following_bars() -> None:
     cases = (
