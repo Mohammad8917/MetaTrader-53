@@ -331,8 +331,7 @@ class WindowsChartCaptureAdapter:
         ]
         if len(matches) != 1:
             raise ChartCaptureError(
-                "Expected exactly one visible MetaTrader chart workspace; "
-                f"found {len(matches)}"
+                f"Expected exactly one visible MetaTrader chart workspace; found {len(matches)}"
             )
         return matches[0]
 
