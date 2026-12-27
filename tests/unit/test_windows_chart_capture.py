@@ -270,7 +270,7 @@ def test_capture_chart_rejects_invalid_png_encoder_output(tmp_path: Path) -> Non
 def test_capture_chart_wraps_unexpected_capture_errors(tmp_path: Path) -> None:
     adapter, _, screen = make_adapter(tmp_path)
 
-    def fail_grab(_: dict[str, int]) -> FakeScreenshot:
+    def fail_grab(_: FakeRegion) -> FakeScreenshot:
         raise OSError("display unavailable")
 
     screen.grab = fail_grab  # type: ignore[method-assign]
