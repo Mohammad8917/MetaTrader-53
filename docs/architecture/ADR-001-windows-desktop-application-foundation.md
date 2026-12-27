@@ -127,6 +127,11 @@ The framework remains **proposed** until all applicable gates pass on the exact 
 ### 7.4 Product-specific chart integration
 
 A separate chart-engine decision and proof of concept MUST verify, at minimum:
+- explicit, independently testable support and resistance analysis: candidate levels and trendlines must retain their source observations, pivot/interaction evidence, price tolerance, temporal scope, invalidation/breakout state and deterministic ranking inputs;
+- strong/weak support and resistance classifications MUST be evidence-derived and explainable. A score MUST expose its contributing factors and uncertainty; touch counts or clustering alone MUST NOT be treated as proof of strength;
+- entry, stop-loss and take-profit outputs MUST be represented as distinct analytical proposals with explicit rationale, invalidation conditions, price/time anchors and risk/reward assumptions. They MUST NOT trigger orders or imply execution authority;
+- analysis MUST be able to return an explicit insufficient-evidence / no-signal outcome rather than force a level, trendline, entry or risk target;
+- distinguish analytical detection from chart presentation: drawing an entry/SL/TP overlay or displaying an existing position does not prove that the underlying analytical levels were correctly derived;
 - exact time and price coordinate transformations and inverse transformations;
 - decimal price representation and valid positive-domain behavior for logarithmic scaling;
 - elapsed-time and bar-slot semantics without conflating them;
