@@ -229,6 +229,7 @@ def make_adapter(
         screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
         png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
         region_factory=cast("object", region_factory),  # type: ignore[arg-type]
+        dpi_awareness_probe=dpi_awareness_probe,
     )
     return adapter, application, capture_screen
 
