@@ -1,5 +1,5 @@
 from dataclasses import fields
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from decimal import Decimal
 
 import pytest
@@ -147,3 +147,160 @@ def test_terminal_context_does_not_store_account_credentials() -> None:
     assert field_names.isdisjoint(
         {"login", "account_id", "password", "investor_password", "authentication_token"}
     )
+
+
+
+class _NoOffsetTimezone(tzinfo):
+    def utcoffset(self, dt: datetime | None):
+        return None
+
+    def dst(self, dt: datetime | None):
+        return None
+
+    def tzname(self, dt: datetime | None):
+        return "no-offset"
+
+
+def test_empty_currency_normalizes_to_unknown() -> None:
+    assert _context().account_currency == "EUR"
+    context = TerminalContext(
+        product="MetaTrader 5",
+        version="5000",
+        broker=None,
+        account_currency="   ",
+        connected=False,
+        observed_at=datetime(2026, 12, 27, tzinfo=UTC),
+    )
+    assert context.account_currency is None
+
+
+@pytest.mark.parametrize(
+    ("company", "server"),
+    [("", "Demo"), ("Broker", "")],
+)
+def test_broker_identity_rejects_missing_company_or_server(
+    company: str, server: str
+) -> None:
+    with pytest.raises(ValueError):
+        BrokerIdentity(company=company, server=server)
+
+
+@pytest.mark.parametrize(
+    ("product", "version"),
+    [("", "5000"), ("MetaTrader 5", "")],
+)
+def test_terminal_context_rejects_missing_product_or_version(
+    product: str, version: str
+) -> None:
+    with pytest.raises(ValueError):
+        TerminalContext(
+            product=product,
+            version=version,
+            broker=None,
+            account_currency=None,
+            connected=False,
+            observed_at=datetime(2026, 12, 27, tzinfo=UTC),
+        )
+
+
+def test_terminal_context_rejects_timezone_without_utc_offset() -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        TerminalContext(
+            product="MetaTrader 5",
+            version="5000",
+            broker=None,
+            account_currency=None,
+            connected=False,
+            observed_at=datetime(2026, 12, 27, tzinfo=_NoOffsetTimezone()),
+        )
+
+
+def test_instrument_rejects_non_decimal_precision_fields() -> None:
+    with pytest.raises(ValueError, match="point"):
+        InstrumentDescriptor(
+            symbol="EURUSD",
+            description="",
+            base_currency="EUR",
+            quote_currency="USD",
+            profit_currency="USD",
+            margin_currency="USD",
+            digits=5,
+            point=1.0,  # type: ignore[arg-type]
+            tick_size=Decimal("0.00001"),
+            contract_size=Decimal("100000"),
+        )
+
+
+def test_instrument_rejects_non_finite_precision_fields() -> None:
+    with pytest.raises(ValueError, match="tick_size"):
+        InstrumentDescriptor(
+            symbol="EURUSD",
+            description="",
+            base_currency="EUR",
+            quote_currency="USD",
+            profit_currency="USD",
+            margin_currency="USD",
+            digits=5,
+            point=Decimal("0.00001"),
+            tick_size=Decimal("NaN"),
+            contract_size=Decimal("100000"),
+        )
+
+
+@pytest.mark.parametrize("digits", [-1, 13])
+def test_instrument_rejects_digits_outside_supported_range(digits: int) -> None:
+    with pytest.raises(ValueError, match="digits"):
+        InstrumentDescriptor(
+            symbol="EURUSD",
+            description="",
+            base_currency="EUR",
+            quote_currency="USD",
+            profit_currency="USD",
+            margin_currency="USD",
+            digits=digits,
+            point=Decimal("0.00001"),
+            tick_size=Decimal("0.00001"),
+            contract_size=Decimal("100000"),
+        )
+
+
+def test_instrument_rejects_empty_symbol() -> None:
+    with pytest.raises(ValueError, match="symbol"):
+        InstrumentDescriptor(
+            symbol="   ",
+            description="",
+            base_currency=None,
+            quote_currency=None,
+            profit_currency=None,
+            margin_currency=None,
+            digits=0,
+            point=Decimal("1"),
+            tick_size=Decimal("1"),
+            contract_size=Decimal("1"),
+        )
+
+
+def test_empty_instrument_path_normalizes_to_none() -> None:
+    assert _instrument().path == "Forex\\Majors"
+    instrument = InstrumentDescriptor(
+        symbol="US500.cash",
+        description="",
+        base_currency=None,
+        quote_currency=None,
+        profit_currency="USD",
+        margin_currency="USD",
+        digits=1,
+        point=Decimal("0.1"),
+        tick_size=Decimal("0.1"),
+        contract_size=Decimal("1"),
+        path="   ",
+    )
+    assert instrument.path is None
+
+
+def test_snapshot_accepts_unique_instruments() -> None:
+    snapshot = TerminalSnapshot(
+        context=_context(),
+        instruments=(_instrument("EURUSD"), _instrument("GBPUSD")),
+    )
+    assert len(snapshot.instruments) == 2
