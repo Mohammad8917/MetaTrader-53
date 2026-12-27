@@ -28,7 +28,7 @@ Record each verification item with a stable identifier, requirement reference, e
 - CodeQL run [52108855780](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52108855780): success on commit `db3d163efe14903d4ea0ad8b74b083235c1a089e`.
 - CodeQL run [52109285304](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109285304): success on commit `c28a0383f687a55ec797288c6d62472c9036e5f8`.
 - CodeQL run [52109060246](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52109060246): success on commit `7eccba4b5fdff5fa12b2f532573149d5fbb39799`.
-- CodeQL for latest source commit `a048941f774ee479554d3b94760f9cf1e8fd8c2c` was still running when this register was prepared; do not treat it as passed until its run concludes successfully.
+- CodeQL run [52110209448](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52110209448): success on the current documentation-synchronized commit `c6e1862a94c1c6539f4e38a516ed3b73715a2ac6`.
 
 ## Product verification boundary
 
