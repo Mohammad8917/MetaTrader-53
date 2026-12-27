@@ -97,3 +97,7 @@ def test_uv_lock_is_committed_and_matches_the_python_floor() -> None:
     lock = LOCK_FILE.read_text(encoding="utf-8")
     assert 'requires-python = ">=3.13"' in lock
     assert "[[package]]" in lock
+
+
+def test_local_python_pin_is_the_latest_stable_release() -> None:
+    assert (ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.15.3"
