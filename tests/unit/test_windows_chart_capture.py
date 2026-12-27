@@ -16,6 +16,7 @@ import pytest
 from mss.tools import to_png
 
 import metatrader.adapters.windows.chart_capture as chart_capture_module
+from metatrader.application.ports.chart_interaction import ScreenRect
 from metatrader.adapters.windows.chart_capture import (
     ChartCaptureError,
     WindowsChartCaptureAdapter,
@@ -203,6 +204,7 @@ def make_adapter(
     screen: FakeScreen | None = None,
     monitors: list[dict[str, int]] | None = None,
     dpi_awareness_probe: Callable[[], bool] | None = None,
+    occlusion_probe: Callable[[int, ScreenRect], bool] | None = None,
     connect_error: Exception | None = None,
     timeout_seconds: float = 5.0,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
@@ -252,6 +254,11 @@ def make_adapter(
         region_factory=cast("object", region_factory),  # type: ignore[arg-type]
         dpi_awareness_probe=(
             dpi_awareness_probe if dpi_awareness_probe is not None else lambda: True
+        ),
+        occlusion_probe=(
+            occlusion_probe
+            if occlusion_probe is not None
+            else lambda _handle, _viewport: True
         ),
     )
     return adapter, application, capture_screen
@@ -410,6 +417,103 @@ def test_capture_chart_selects_the_only_visible_chart(tmp_path: Path) -> None:
 
     assert capture.symbol == "GBPUSD.a"
     assert capture.timeframe == "H4"
+
+
+def test_capture_chart_rejects_occlusion_before_grabbing_pixels(
+    tmp_path: Path,
+) -> None:
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        occlusion_probe=lambda _handle, _viewport: False,
+    )
+
+    with pytest.raises(ChartCaptureError, match="occluded"):
+        adapter.capture_chart()
+
+    assert screen.region is None
+
+
+def test_capture_chart_discards_pixels_if_occlusion_changes_during_capture(
+    tmp_path: Path,
+) -> None:
+    probe_results = iter([True, False])
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        occlusion_probe=lambda _handle, _viewport: next(probe_results),
+    )
+
+    with pytest.raises(ChartCaptureError, match="became occluded"):
+        adapter.capture_chart()
+
+    assert screen.region is not None
+
+
+def test_capture_chart_rejects_visible_child_popup_over_workspace(
+    tmp_path: Path,
+) -> None:
+    chart = FakeWindow(name="XAUUSD.,Weekly", handle=101)
+    popup = FakeWindow(
+        name="Context menu",
+        control_type="Menu",
+        handle=303,
+        rectangle=FakeRectangle(150, 150, 260, 260),
+    )
+    main = FakeWindow(
+        name="MT5",
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart, popup],
+    )
+    adapter, _, screen = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="child popup"):
+        adapter.capture_chart()
+
+    assert screen.region is None
+
+
+def test_capture_chart_ignores_hidden_child_popup(
+    tmp_path: Path,
+) -> None:
+    chart = FakeWindow(name="XAUUSD.,Weekly", handle=101)
+    popup = FakeWindow(
+        name="Hidden menu",
+        control_type="Menu",
+        visible=False,
+        handle=303,
+        rectangle=FakeRectangle(150, 150, 260, 260),
+    )
+    main = FakeWindow(
+        name="MT5",
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart, popup],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "XAUUSD."
+
+
+def test_capture_chart_ignores_child_popup_outside_workspace(
+    tmp_path: Path,
+) -> None:
+    chart = FakeWindow(name="XAUUSD.,Weekly", handle=101)
+    popup = FakeWindow(
+        name="Detached menu",
+        control_type="Menu",
+        handle=303,
+        rectangle=FakeRectangle(1500, 150, 1600, 260),
+    )
+    main = FakeWindow(
+        name="MT5",
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart, popup],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "XAUUSD."
 
 
 def test_capture_chart_rejects_multiple_charts_even_when_one_is_focused(

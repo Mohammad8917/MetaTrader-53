@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from types import TracebackType
 
 from metatrader.application.ports.chart_interaction import ChartCapture, ScreenRect
+from metatrader.adapters.windows.window_occlusion import WindowOcclusionProbe
 
 _MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -225,6 +226,7 @@ class WindowsChartCaptureAdapter:
         png_encoder: _PngEncoder | None = None,
         region_factory: _RegionFactory | None = None,
         dpi_awareness_probe: Callable[[], bool] | None = None,
+        occlusion_probe: Callable[[int, ScreenRect], bool] | None = None,
     ) -> None:
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be finite and positive")
@@ -232,6 +234,9 @@ class WindowsChartCaptureAdapter:
         self._timeout_seconds = timeout_seconds
         self._dpi_awareness_probe = (
             dpi_awareness_probe if dpi_awareness_probe is not None else _is_per_monitor_v2_dpi_aware
+        )
+        self._occlusion_probe = (
+            occlusion_probe if occlusion_probe is not None else WindowOcclusionProbe()
         )
 
         if (
@@ -285,7 +290,7 @@ class WindowsChartCaptureAdapter:
             application = self._application_factory(backend="uia")
             application.connect(path=str(self._terminal_path), timeout=self._timeout_seconds)
             main_window = self._wait_for_main_window(application)
-            _, identity = self._find_active_chart(main_window)
+            chart_window, identity = self._find_active_chart(main_window)
             workspace = self._find_chart_workspace(main_window)
             rectangle = workspace.rectangle()
             viewport = ScreenRect(
@@ -297,6 +302,14 @@ class WindowsChartCaptureAdapter:
 
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
+                if self._has_visible_child_overlay(main_window, chart_window, viewport):
+                    raise ChartCaptureError(
+                        "A visible child popup overlaps the chart workspace"
+                    )
+                if not self._occlusion_probe(main_window.handle, viewport):
+                    raise ChartCaptureError(
+                        "Workspace is occluded or its window z-order cannot be verified"
+                    )
                 region = self._region_factory(
                     left=viewport.left,
                     top=viewport.top,
@@ -329,6 +342,14 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError(
                     "Chart workspace geometry changed during capture; discarding the image"
                 )
+            if self._has_visible_child_overlay(main_window, chart_window, viewport):
+                raise ChartCaptureError(
+                    "A child popup appeared over the chart workspace during capture"
+                )
+            if not self._occlusion_probe(main_window.handle, viewport):
+                raise ChartCaptureError(
+                    "Workspace became occluded during capture; discarding the image"
+                )
             if not _validate_png_image(image_png, viewport.width, viewport.height):
                 raise ChartCaptureError(
                     "Captured image is not a valid RGB PNG with matching dimensions"
@@ -345,6 +366,32 @@ class WindowsChartCaptureAdapter:
             raise
         except Exception as exc:
             raise ChartCaptureError("Unable to capture the active MetaTrader chart") from exc
+
+    @staticmethod
+    def _has_visible_child_overlay(
+        main_window: _Window,
+        chart_window: _Window,
+        viewport: ScreenRect,
+    ) -> bool:
+        overlay_types = {"Dialog", "Menu", "ToolTip", "Window"}
+        viewport_right = viewport.left + viewport.width
+        viewport_bottom = viewport.top + viewport.height
+        for control in main_window.descendants():
+            if control.handle == chart_window.handle:
+                continue
+            if control.element_info.control_type not in overlay_types or not control.is_visible():
+                continue
+            rectangle = control.rectangle()
+            if rectangle.right <= rectangle.left or rectangle.bottom <= rectangle.top:
+                return True
+            if (
+                rectangle.left < viewport_right
+                and rectangle.right > viewport.left
+                and rectangle.top < viewport_bottom
+                and rectangle.bottom > viewport.top
+            ):
+                return True
+        return False
 
     @staticmethod
     def _validate_viewport_on_single_monitor(
