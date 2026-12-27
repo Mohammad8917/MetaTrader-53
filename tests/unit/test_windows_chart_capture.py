@@ -491,6 +491,24 @@ def test_adapter_reports_missing_optional_dependencies(
         WindowsChartCaptureAdapter(terminal)
 
 
+def test_adapter_reports_missing_pywin32_window_placement_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    original_import = builtins.__import__
+
+    def unavailable_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == "win32gui":
+            raise ImportError("pywin32 unavailable")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", unavailable_import)
+
+    with pytest.raises(ChartCaptureError, match="pywin32 window-placement API"):
+        WindowsChartCaptureAdapter(terminal)
+
+
 @pytest.mark.parametrize("title", [",H1", "EURUSD,"])
 def test_capture_chart_rejects_empty_chart_identity(tmp_path: Path, title: str) -> None:
     main = FakeWindow(
