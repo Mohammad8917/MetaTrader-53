@@ -32,4 +32,4 @@ The streaming symmetric-window pivot confirmation in `src/metatrader/domain/anal
 
 Copyright 2014 QuantConnect Corporation.
 
-The referenced source file is licensed under the Apache License, Version 2.0. License text: https://www.apache.org/licenses/LICENSE-2.0. This adaptation is not a verbatim port: it uses immutable Python domain values, Decimal prices, timezone-aware timestamps, a bounded streaming window, explicit pivot and confirmation indices, and strict monotonic-time validation. A pivot is emitted only after the configured right-side bars arrive. No trading execution, broker connectivity, or strategy code is included.
+The referenced source file is licensed under the Apache License, Version 2.0; the complete license text is included at `licenses/Apache-2.0.txt`. This adaptation is not a verbatim port: it uses immutable Python domain values, Decimal prices, timezone-aware timestamps, a bounded streaming window, explicit pivot and confirmation indices, and strict monotonic-time validation. A pivot is emitted only after the configured right-side bars arrive. No trading execution, broker connectivity, or strategy code is included.
