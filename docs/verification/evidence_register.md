@@ -2,19 +2,20 @@
 
 Record each verification item with a stable identifier, requirement reference, exact commit SHA, environment, command or procedure, result, artifact location, reviewer, and date. Statuses distinguish not assessed, passed, failed, blocked, and not applicable. Missing evidence is not a pass.
 
-## Latest verified source and causal pivot primitive
+## Latest verified source and causal fractal pivot detector
 
-- Exact tested repository commit: `5c965d21183c25219b896b32b87e2d45e32bd644`; the implementation source was last changed at `d7ab9927d6df8097c3b5ae34101a237bcc19a16f`.
-- Windows CI run [52114643863](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52114643863): success on exact repository commit `5c965d2`; all four jobs passed (Windows CPython 3.13, 3.14, 3.15, and security/build validation).
+- Exact tested source commit: `f991c790737b343b944a9de033dd9c2f4339350f`.
+- Windows CI run [52118006209](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52118006209): success on the exact commit; all four jobs passed (Windows CPython 3.13, 3.14, 3.15, and security/build validation).
 - Exact interpreters: CPython 3.13.17, 3.14.11, and 3.15.3 on Windows.
-- Each Python matrix leg passed Ruff format/lint, strict mypy, import-linter, and all 97 tests.
-- Each Python matrix leg reported 321 executable statements and 132 branches, zero missed, 100.00% statement and branch coverage.
+- Each Python matrix leg passed Ruff format/lint, strict mypy, import-linter, and all 112 tests.
+- Each Python matrix leg reported 362 executable statements and 150 branches, zero missed, 100.00% statement and branch coverage.
 - Security/build validation passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, and distribution build succeeded.
 - One non-failing upstream `SyntaxWarning` remains in `pywinauto.keyboard.py` for invalid escape sequence `\\;`; it is not suppressed.
-- Added a streaming symmetric-window confirmed-pivot detector. It rejects provisional bars and emits a pivot only after all configured right-side completed bars arrive; output includes both pivot and confirmation timestamps/indices. Prices are Decimal, OHLC values immutable, timestamps timezone-aware, and input timestamps strictly increasing. Pivot output values also validate their kind, price, timestamps, and indices.
-- The pivot algorithm is adapted under Apache-2.0; the modified-file notice, copyright attribution, and complete license text are retained in the repository. See `docs/development/third_party_notices.md` and `licenses/Apache-2.0.txt`.
-- CodeQL run [52114523797](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52114523797): success on source commit `d7ab9927`; the later `5c965d2` commit changes only test formatting, with no production-source changes.
-- The pivot detector is one causal analysis primitive only. It does not establish a complete market-structure engine, support/resistance scoring, multi-timeframe confluence, entry/stop/target analysis, or trading performance.
+- The current `ConfirmedPivotDetector` is adapted from ta4j's `FractalDetectionHelper` and recent fractal swing indicators at upstream commit `f56c651c2c369ca920c844e51321bd7990009ac9`. It supports asymmetric preceding/following windows, bounded equal-price plateaus with deterministic midpoint selection, Decimal OHLC, timezone-aware timestamps, closed bars only, bounded streaming state, and separate pivot/confirmation indices and timestamps.
+- The ta4j source files declare SPDX MIT; the upstream `pom.xml` and README also declare MIT. GitHub repository metadata reports `NOASSERTION` and the inspected tree has no root `LICENSE` file. This inconsistency is explicitly documented. The source-level SPDX declaration is the basis for this limited adaptation; attribution and MIT text are included in `licenses/MIT-ta4j.txt` and `docs/development/third_party_notices.md`.
+- Earlier QuantConnect Lean symmetric-pivot adaptation is no longer in the current source tree. Its attribution and Apache-2.0 license remain recorded because that historical revision is reachable in Git history.
+- CodeQL run [52118006238](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52118006238) was still in progress when this evidence entry was prepared; do not treat it as passed until its final conclusion is read back.
+- The detector is one causal analysis primitive only. It does not establish a complete market-structure engine, trend/range regime classification, BOS/CHoCH, support/resistance scoring, multi-timeframe confluence, entry/stop/target analysis, or trading performance.
 
 ## Previous verified foundation and mapping baseline
 
