@@ -58,7 +58,6 @@ jobs:
         run: uv run --locked --python "${{ matrix.python-version }}" pytest
 
   security-and-build:
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: add local chart automation foundations')
     name: Security and build validation
     runs-on: windows-latest
     steps:
@@ -79,7 +78,7 @@ jobs:
       - name: Verify committed lock consistency
         run: uv lock --check
       - name: Install locked environment
-        run: uv sync --locked --python "3.15" --extra desktop --group dev
+        run: uv sync --locked --python "3.15" --group dev
       - name: Dependency vulnerability audit
         run: uv run --locked --python "3.15" pip-audit
       - name: Security lint
