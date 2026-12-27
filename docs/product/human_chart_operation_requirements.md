@@ -4,7 +4,7 @@
 
 The application works on the actual MetaTrader 5 desktop chart, as a skilled human operator would: identify the active chart, inspect what is visible, navigate timeframes, select a chart tool, move/click/drag with the mouse, use only chart-safe keyboard actions, and inspect the resulting chart again. No external market feed, web quote API, remote chart, or cloud vision service is permitted.
 
-The selected local toolchain has distinct candidate owners: pywinauto for Windows window/control discovery and mouse/keyboard input; MSS for screenshot capture; OpenCV headless for local image processing. Do not add PyAutoGUI as a second input owner. These packages are not installed until the 3.13–3.15 Windows matrix proves them.
+The selected local toolchain has distinct owners: pywinauto for Windows window/control discovery and mouse/keyboard input; MSS for screenshot capture; OpenCV headless for local image processing. Do not add PyAutoGUI as a second input owner. All selected package versions are installed through the `desktop` extra and must pass the Windows Python matrix.
 
 ## Pre-action verification
 

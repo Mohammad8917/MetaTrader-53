@@ -6,9 +6,17 @@ This document defines the executable local equivalents of the required CI gates.
 
 - `uv.lock` is committed and is the sole dependency-resolution record.
 - `uv lock --check` rejects missing or stale lock content.
-- `uv sync --locked --group dev` installs exactly the committed dependency graph and never resolves new versions.
-- Runtime dependencies remain empty until an approved product requirement owns each dependency.
+- `uv sync --locked --extra desktop --group dev` installs exactly the committed dependency graph and never resolves new versions.
+- The base install remains free of runtime dependencies; the optional `desktop` extra owns the local Windows interaction and chart-image toolchain.
 - CI is read-only. It never writes to the repository or generates a replacement lock. Dependency updates must be deliberate changes reviewed and committed through the normal workflow.
+
+## Desktop interaction toolchain
+
+- `pywinauto` owns Windows window/control discovery and all mouse/keyboard input.
+- `mss` owns local screen capture of the active chart region.
+- `opencv-python-headless` owns local image preprocessing and geometric/visual checks.
+- Do not add PyAutoGUI as a second mouse/keyboard owner or add remote market-data clients.
+- All pinned versions must install and import on Windows CPython 3.13, 3.14, and 3.15.
 
 ## Quality commands
 

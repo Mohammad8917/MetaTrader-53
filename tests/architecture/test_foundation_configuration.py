@@ -75,7 +75,7 @@ def test_windows_ci_covers_each_supported_python_series() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "runs-on: windows-latest" in workflow
     assert 'python-version: ["3.13", "3.14", "3.15"]' in workflow
-    assert 'uv sync --locked --python "${{ matrix.python-version }}"' in workflow
+    assert 'uv sync --locked --python "${{ matrix.python-version }}" --extra desktop --group dev' in workflow
 
 
 def test_ci_verifies_the_committed_lock_before_installation() -> None:
@@ -101,3 +101,22 @@ def test_uv_lock_is_committed_and_matches_the_python_floor() -> None:
 
 def test_local_python_pin_is_the_latest_stable_release() -> None:
     assert (ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.15.3"
+
+
+def test_desktop_extra_is_exactly_pinned() -> None:
+    project = _project_config()["project"]
+    assert project["optional-dependencies"]["desktop"] == [
+        "mss==10.2.0",
+        "opencv-python-headless==5.1.0.95",
+        "pywinauto==0.6.9",
+    ]
+
+
+def test_desktop_toolchain_imports_on_supported_python() -> None:
+    import cv2
+    from mss import MSS
+    from pywinauto import Application
+
+    assert cv2.__version__
+    assert callable(MSS)
+    assert callable(Application)

@@ -24,7 +24,7 @@ The official MetaTrader5 Python package is not imported by the main process beca
 
 ## Human-style UI operation
 
-pywinauto is the sole candidate owner of window/control discovery and mouse/keyboard input. MSS captures the active chart region. OpenCV headless performs local image processing. These adapters do not own chart coordinate math or market-analysis rules. No PyAutoGUI dependency is allowed alongside pywinauto. Candidate dependencies remain uninstalled until the complete Windows Python matrix passes.
+pywinauto is the sole owner of window/control discovery and mouse/keyboard input. MSS captures the active chart region. OpenCV headless performs local image processing. These adapters do not own chart coordinate math or market-analysis rules. No PyAutoGUI dependency is allowed alongside pywinauto.
 
 The chart interaction port exposes only chart navigation, capture, tool selection, click/drag, and cancellation. It does not expose order placement, modification, cancellation, or generic arbitrary keyboard macros. Every gesture is preceded by focus/identity/calibration checks and followed by screenshot-based visual verification.
 

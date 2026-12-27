@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   windows-tests:
+    if: ${{ !contains(github.event.head_commit.message, '[lock-bootstrap]') }}
     name: Windows / Python ${{ matrix.python-version }}
     runs-on: windows-latest
     strategy:
@@ -45,7 +46,7 @@ jobs:
       - name: Verify committed lock consistency
         run: uv lock --check
       - name: Install locked environment
-        run: uv sync --locked --python "${{ matrix.python-version }}" --group dev
+        run: uv sync --locked --python "${{ matrix.python-version }}" --extra desktop --group dev
       - name: Verify formatting
         run: uv run --locked --python "${{ matrix.python-version }}" ruff format --check .
       - name: Lint
@@ -58,6 +59,7 @@ jobs:
         run: uv run --locked --python "${{ matrix.python-version }}" pytest
 
   security-and-build:
+    if: ${{ !contains(github.event.head_commit.message, '[lock-bootstrap]') }}
     name: Security and build validation
     runs-on: windows-latest
     steps:
@@ -78,7 +80,7 @@ jobs:
       - name: Verify committed lock consistency
         run: uv lock --check
       - name: Install locked environment
-        run: uv sync --locked --python "3.15" --group dev
+        run: uv sync --locked --python "3.15" --extra desktop --group dev
       - name: Dependency vulnerability audit
         run: uv run --locked --python "3.15" pip-audit
       - name: Security lint

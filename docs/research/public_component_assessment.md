@@ -2,15 +2,15 @@
 
 Assessment date: 2026-12-27. The goal is to select only components that materially support local MetaTrader 5 terminal discovery, chart observation, human-style mouse/keyboard interaction, and chart-image analysis. Public availability is not evidence of correctness. No trading strategy, broker credentials, account state, or external market feed is imported.
 
-## Selected candidates for controlled integration
+## Selected desktop toolchain
 
 | Project | License | Evidence reviewed | Decision |
 |---|---|---|---|
-| [pywinauto](https://github.com/pywinauto/pywinauto) | BSD-3-Clause | Windows Win32/UI Automation backends; control discovery; mouse and keyboard input; stable 0.6.9 | Best candidate for the sole Windows GUI/input owner. Its stable metadata does not explicitly list Python 3.15; exact matrix installation/import is a mandatory gate before adding it to the lock. |
-| [Python MSS](https://github.com/BoboTiG/python-mss) | MIT | Pure-Python screen capture, thread-safe, zero runtime dependencies; release 10.2.0 | Best candidate for local chart-region capture. Its published classifiers currently list through 3.14; 3.15 must be proven in CI. |
-| [OpenCV Python headless](https://github.com/opencv/opencv-python) | Apache-2.0; bundled third-party notices apply | Release 5.1.0.95 publishes Windows `cp37-abi3` wheels, compatible with later CPython versions using the stable ABI | Best candidate for local image preprocessing and geometric/visual checks. Headless flavor avoids a second GUI framework; import and functionality still require CI proof. |
+| [pywinauto](https://github.com/pywinauto/pywinauto) | BSD-3-Clause | Windows Win32/UI Automation backends; control discovery; mouse and keyboard input; stable 0.6.9 | Selected as the sole Windows GUI/input owner; exact matrix installation/import is mandatory. |
+| [Python MSS](https://github.com/BoboTiG/python-mss) | MIT | Pure-Python screen capture, thread-safe, zero runtime dependencies; release 10.2.0 | Selected for local chart-region capture. |
+| [OpenCV Python headless](https://github.com/opencv/opencv-python) | Apache-2.0; bundled third-party notices apply | Release 5.1.0.95 publishes Windows `cp37-abi3` wheels, compatible with later CPython versions using the stable ABI | Selected for local image preprocessing and geometric/visual checks. Headless flavor avoids a second GUI framework. |
 
-These are selected candidates, not yet installed dependencies. No source code from these projects is vendored into `src/`. Add them to the `desktop` extra and `uv.lock` only after a reproducible installation and import test passes on Windows CPython 3.13, 3.14, and 3.15. One input owner is mandatory: pywinauto; do not combine it with PyAutoGUI.
+These packages are pinned in the optional `desktop` extra and installed by all Windows CI matrix legs. No package source is copied into `src/`; package licenses remain with their distributions. Pywinauto is the only mouse/keyboard owner; do not combine it with PyAutoGUI.
 
 ## Rejected or deferred projects
 
