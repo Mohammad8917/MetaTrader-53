@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Callable, Iterator, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -256,7 +257,8 @@ class WindowsChartCaptureAdapter:
                         or screenshot.size.height != viewport.height
                     ):
                         raise ChartCaptureError(
-                            "MSS returned image dimensions different from the requested chart region"
+                            "MSS returned image dimensions different from the "
+                            "requested chart region"
                         )
                     image_png = self._png_encoder(screenshot.rgb, screenshot.size)
 
