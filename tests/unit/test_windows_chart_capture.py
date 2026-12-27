@@ -675,8 +675,6 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
             screen_factory=base._screen_factory,
             png_encoder=base._png_encoder,
             region_factory=base._region_factory,
-            process_not_found_error=FakeProcessNotFoundError,
-            window_placement_api=base._window_placement_api,
         )
     elif missing_factory == "screen":
         adapter = WindowsChartCaptureAdapter(
@@ -684,8 +682,6 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
             application_factory=base._application_factory,
             png_encoder=base._png_encoder,
             region_factory=base._region_factory,
-            process_not_found_error=FakeProcessNotFoundError,
-            window_placement_api=base._window_placement_api,
         )
     elif missing_factory == "encoder":
         adapter = WindowsChartCaptureAdapter(
@@ -693,8 +689,6 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
             application_factory=base._application_factory,
             screen_factory=base._screen_factory,
             region_factory=base._region_factory,
-            process_not_found_error=FakeProcessNotFoundError,
-            window_placement_api=base._window_placement_api,
         )
     else:
         adapter = WindowsChartCaptureAdapter(
@@ -702,8 +696,6 @@ def test_adapter_fills_only_missing_optional_factory(tmp_path: Path, missing_fac
             application_factory=base._application_factory,
             screen_factory=base._screen_factory,
             png_encoder=base._png_encoder,
-            process_not_found_error=FakeProcessNotFoundError,
-            window_placement_api=base._window_placement_api,
         )
 
     assert adapter._application_factory is not None
