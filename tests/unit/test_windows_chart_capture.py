@@ -648,7 +648,6 @@ def test_capture_chart_restores_window_placement_when_capture_fails(
     assert api.set_calls == [(101, 3), (101, 1)]
 
 
-
 def test_capture_chart_rejects_window_that_becomes_hidden_before_maximize(
     tmp_path: Path,
 ) -> None:
