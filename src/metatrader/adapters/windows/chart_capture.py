@@ -298,13 +298,13 @@ class WindowsChartCaptureAdapter:
         if not self._window_placement_api.is_window_visible(handle):
             raise ChartCaptureError("MetaTrader main window is not visible")
 
-        flags, show_command, minimum, maximum, normal = placement
+        _, show_command, minimum, maximum, normal = placement
         if show_command == _SW_SHOWMAXIMIZED:
             yield
             return
 
         maximized_placement: _WindowPlacement = (
-            flags,
+            0,
             _SW_SHOWMAXIMIZED,
             minimum,
             maximum,
