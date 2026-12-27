@@ -4,10 +4,11 @@ This document defines the executable local equivalents of the required CI gates.
 
 ## Reproducible environment
 
-- `uv sync --locked --group dev` installs exactly the committed dependency graph.
-- `uv lock --check` verifies that project metadata and the lock file agree.
+- `uv.lock` is committed and is the sole dependency-resolution record.
+- `uv lock --check` rejects missing or stale lock content.
+- `uv sync --locked --group dev` installs exactly the committed dependency graph and never resolves new versions.
 - Runtime dependencies remain empty until an approved product requirement owns each dependency.
-- On a main-branch push, CI generates a missing lock with uv and commits only `uv.lock` using a fast-forward push. The generated file is also retained as a short-lived review artifact. Pull-request runs never write to the repository; they generate a temporary lock in the runner and validate against it. Once the lock is committed, every subsequent run rejects a missing or stale lock.
+- CI is read-only. It never writes to the repository or generates a replacement lock. Dependency updates must be deliberate changes reviewed and committed through the normal workflow.
 
 ## Quality commands
 
