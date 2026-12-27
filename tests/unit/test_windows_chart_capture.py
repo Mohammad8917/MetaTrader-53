@@ -367,8 +367,6 @@ def test_capture_chart_rejects_no_readable_chart(tmp_path: Path) -> None:
         adapter.capture_chart()
 
 
-
-
 def test_capture_chart_discards_image_when_chart_identity_changes_during_capture(
     tmp_path: Path,
 ) -> None:
