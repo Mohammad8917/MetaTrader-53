@@ -151,12 +151,15 @@ def test_terminal_context_does_not_store_account_credentials() -> None:
 
 class _NoOffsetTimezone(tzinfo):
     def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        del dt
         return None
 
     def dst(self, dt: datetime | None) -> timedelta | None:
+        del dt
         return None
 
     def tzname(self, dt: datetime | None) -> str | None:
+        del dt
         return "no-offset"
 
 
