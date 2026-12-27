@@ -1,0 +1,1 @@
+"""metatrader package namespace; implementation intentionally deferred."""

@@ -1,0 +1,1 @@
+"""connectors package namespace; implementation intentionally deferred."""

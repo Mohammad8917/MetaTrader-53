@@ -1,0 +1,1 @@
+"""storage package namespace; implementation intentionally deferred."""

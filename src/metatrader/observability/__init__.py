@@ -1,0 +1,1 @@
+"""observability package namespace; implementation intentionally deferred."""

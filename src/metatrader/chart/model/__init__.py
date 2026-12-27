@@ -1,0 +1,1 @@
+"""model package namespace; implementation intentionally deferred."""

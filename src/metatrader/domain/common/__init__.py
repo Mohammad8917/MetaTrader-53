@@ -1,0 +1,1 @@
+"""common package namespace; implementation intentionally deferred."""

@@ -1,0 +1,1 @@
+"""analysis package namespace; implementation intentionally deferred."""

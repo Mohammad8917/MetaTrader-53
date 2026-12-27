@@ -1,0 +1,1 @@
+"""interaction package namespace; implementation intentionally deferred."""

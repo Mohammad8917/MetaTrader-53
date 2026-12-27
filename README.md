@@ -1,0 +1,1 @@
+Project scaffold for MetaTrader-53. Independent Windows-first desktop application. This commit establishes structure and responsibility boundaries only; it does not claim implementation, production readiness, or completed verification.

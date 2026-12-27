@@ -1,0 +1,1 @@
+"""filesystem package namespace; implementation intentionally deferred."""

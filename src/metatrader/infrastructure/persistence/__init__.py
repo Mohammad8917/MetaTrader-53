@@ -1,0 +1,1 @@
+"""persistence package namespace; implementation intentionally deferred."""
