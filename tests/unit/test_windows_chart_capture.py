@@ -101,9 +101,13 @@ class FakeWindowPlacementApi:
     ) -> None:
         self.placements = placements
         self.visible_handles = visible_handles
+        self.visibility_results: list[bool] = []
+        self.ignore_maximize = False
         self.set_calls: list[tuple[int, int]] = []
 
     def is_window_visible(self, handle: int) -> bool:
+        if self.visibility_results:
+            return self.visibility_results.pop(0)
         return handle in self.visible_handles
 
     def get_window_placement(
@@ -117,7 +121,8 @@ class FakeWindowPlacementApi:
         placement: tuple[int, int, tuple[int, int], tuple[int, int], tuple[int, int, int, int]],
     ) -> None:
         self.set_calls.append((handle, placement[1]))
-        self.placements[handle] = placement
+        if not (self.ignore_maximize and placement[1] == 3):
+            self.placements[handle] = placement
 
 
 class FakeApplication:
@@ -637,6 +642,35 @@ def test_capture_chart_restores_window_placement_when_capture_fails(
     screen.grab = fail_grab  # type: ignore[method-assign]
 
     with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
+
+    assert api.get_window_placement(101) == original
+    assert api.set_calls == [(101, 3), (101, 1)]
+
+
+
+def test_capture_chart_rejects_window_that_becomes_hidden_before_maximize(
+    tmp_path: Path,
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+    api = cast("FakeWindowPlacementApi", adapter._window_placement_api)
+    api.visibility_results = [True, False]
+
+    with pytest.raises(ChartCaptureError, match="main window is not visible"):
+        adapter.capture_chart()
+
+    assert api.set_calls == []
+
+
+def test_capture_chart_restores_placement_when_maximize_is_not_applied(
+    tmp_path: Path,
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path)
+    api = cast("FakeWindowPlacementApi", adapter._window_placement_api)
+    original = api.get_window_placement(101)
+    api.ignore_maximize = True
+
+    with pytest.raises(ChartCaptureError, match="did not enter maximized state"):
         adapter.capture_chart()
 
     assert api.get_window_placement(101) == original
