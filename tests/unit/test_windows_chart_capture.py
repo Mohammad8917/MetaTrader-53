@@ -425,9 +425,12 @@ def test_capture_chart_rejects_concurrent_capture_transaction(
 ) -> None:
     adapter, _, screen = make_adapter(tmp_path)
 
-    with chart_capture_module._CAPTURE_LOCK, pytest.raises(
-        ChartCaptureError,
-        match="already in progress",
+    with (
+        chart_capture_module._CAPTURE_LOCK,
+        pytest.raises(
+            ChartCaptureError,
+            match="already in progress",
+        ),
     ):
         adapter.capture_chart()
 
