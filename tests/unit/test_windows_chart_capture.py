@@ -309,3 +309,56 @@ def test_adapter_reports_missing_optional_dependencies(
 
     with pytest.raises(ChartCaptureError, match="optional desktop dependencies"):
         WindowsChartCaptureAdapter(terminal)
+
+@pytest.mark.parametrize("title", [",H1", "EURUSD,"])
+def test_capture_chart_rejects_empty_chart_identity(tmp_path: Path, title: str) -> None:
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[FakeWindow(name=title)],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="No visible chart"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_hidden_main_window(tmp_path: Path) -> None:
+    hidden_main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        visible=False,
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[hidden_main])
+
+    with pytest.raises(ChartCaptureError, match="exactly one visible MetaTrader main window"):
+        adapter.capture_chart()
+
+
+@pytest.mark.parametrize(
+    "screenshot",
+    [
+        FakeScreenshot(b"rgb", FakeSize(604, 360)),
+        FakeScreenshot(b"rgb", FakeSize(603, 361)),
+    ],
+)
+def test_capture_chart_rejects_each_dimension_mismatch(
+    tmp_path: Path, screenshot: FakeScreenshot
+) -> None:
+    adapter, _, _ = make_adapter(tmp_path, screenshot=screenshot)
+
+    with pytest.raises(ChartCaptureError, match="dimensions different"):
+        adapter.capture_chart()
+
+
+def test_capture_chart_rejects_negative_screen_origin(tmp_path: Path) -> None:
+    chart = FakeWindow(
+        name="XAUUSD.,Weekly",
+        rectangle=FakeRectangle(-1, 76, 616, 437),
+    )
+    main = FakeWindow(
+        window_class="MetaQuotes::MetaTrader::5.00",
+        children=[chart],
+    )
+    adapter, _, _ = make_adapter(tmp_path, main_windows=[main])
+
+    with pytest.raises(ChartCaptureError, match="Unable to capture"):
+        adapter.capture_chart()
