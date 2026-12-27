@@ -9,10 +9,20 @@ from metatrader.application.ports.chart_interaction import (
 )
 
 
-def test_screen_point_rejects_negative_coordinates() -> None:
-    with pytest.raises(ValueError, match="non-negative"):
-        ScreenPoint(x=-1, y=20)
+def test_screen_point_accepts_negative_virtual_desktop_coordinates() -> None:
+    assert ScreenPoint(x=-1920, y=-40) == ScreenPoint(x=-1920, y=-40)
 
+
+@pytest.mark.parametrize("value", [True, 1.5, "4"])
+def test_screen_point_rejects_non_integer_coordinates(value: object) -> None:
+    with pytest.raises(TypeError, match="integer"):
+        ScreenPoint(x=value, y=0)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", [False, 1.5, "4"])
+def test_screen_rectangle_rejects_non_integer_geometry(value: object) -> None:
+    with pytest.raises(TypeError, match="integer"):
+        ScreenRect(left=0, top=0, width=value, height=10)  # type: ignore[arg-type]
 
 def test_screen_rectangle_requires_positive_dimensions() -> None:
     with pytest.raises(ValueError, match="positive"):
@@ -54,18 +64,14 @@ def test_chart_capture_records_symbol_timeframe_and_viewport() -> None:
     assert capture.viewport.width == 1200
 
 
-def test_screen_point_rejects_negative_y_coordinate() -> None:
-    with pytest.raises(ValueError, match="non-negative"):
-        ScreenPoint(x=10, y=-1)
-
-
 def test_screen_point_accepts_valid_coordinates() -> None:
     assert ScreenPoint(x=0, y=0) == ScreenPoint(x=0, y=0)
 
 
-def test_screen_rectangle_rejects_negative_origin() -> None:
-    with pytest.raises(ValueError, match="origin"):
-        ScreenRect(left=10, top=-1, width=100, height=100)
+def test_screen_rectangle_accepts_negative_virtual_desktop_origin() -> None:
+    rectangle = ScreenRect(left=-1920, top=-80, width=100, height=100)
+    assert rectangle.left == -1920
+    assert rectangle.top == -80
 
 
 @pytest.mark.parametrize(

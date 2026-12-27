@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 import pytest
@@ -127,8 +128,16 @@ class FakeApplication:
 
 
 class FakeScreen:
-    def __init__(self, screenshot: FakeScreenshot) -> None:
+    def __init__(
+        self,
+        screenshot: FakeScreenshot,
+        monitors: list[dict[str, int]] | None = None,
+    ) -> None:
         self.screenshot = screenshot
+        self.monitors = monitors or [
+            {"left": 0, "top": 0, "width": 1920, "height": 1080},
+            {"left": 0, "top": 0, "width": 1920, "height": 1080},
+        ]
         self.region: FakeRegion | None = None
 
     def __enter__(self) -> FakeScreen:
@@ -150,6 +159,8 @@ def make_adapter(
     workspace_rectangle: FakeRectangle = FakeRectangle(0, 74, 1366, 434),
     png: bytes = b"\x89PNG\r\n\x1a\nencoded-image",
     screen: FakeScreen | None = None,
+    monitors: list[dict[str, int]] | None = None,
+    dpi_awareness_probe: Callable[[], bool] | None = None,
     connect_error: Exception | None = None,
     timeout_seconds: float = 5.0,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
@@ -172,7 +183,7 @@ def make_adapter(
         )
     application = FakeApplication(selected_main_windows)
     application.connect_error = connect_error
-    capture_screen = screen or FakeScreen(screenshot)
+    capture_screen = screen or FakeScreen(screenshot, monitors)
 
     def application_factory(*, backend: str) -> FakeApplication:
         assert backend == "uia"
@@ -199,6 +210,17 @@ def make_adapter(
     )
     return adapter, application, capture_screen
 
+
+def test_capture_chart_requires_per_monitor_v2_dpi_awareness_before_connect(
+    tmp_path: Path,
+) -> None:
+    adapter, application, screen = make_adapter(tmp_path, dpi_awareness_probe=lambda: False)
+
+    with pytest.raises(ChartCaptureError, match="Per-Monitor V2 DPI awareness"):
+        adapter.capture_chart()
+
+    assert application.connected_path is None
+    assert screen.region is None
 
 def test_capture_chart_does_not_start_terminal_when_process_is_missing(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(
@@ -531,6 +553,50 @@ def test_capture_chart_rejects_each_dimension_mismatch(
     with pytest.raises(ChartCaptureError, match="dimensions different"):
         adapter.capture_chart()
 
+
+def test_capture_chart_accepts_negative_coordinates_on_a_physical_monitor(
+    tmp_path: Path,
+) -> None:
+    monitors = [
+        {"left": -1920, "top": 0, "width": 3840, "height": 1080},
+        {"left": -1920, "top": 0, "width": 1920, "height": 1080},
+        {"left": 0, "top": 0, "width": 1920, "height": 1080},
+    ]
+    workspace = FakeRectangle(-1600, 74, -234, 434)
+    screen = FakeScreen(FakeScreenshot(b"rgb", FakeSize(1366, 360)), monitors)
+    adapter, _, _ = make_adapter(
+        tmp_path,
+        workspace_rectangle=workspace,
+        screen=screen,
+    )
+
+    capture = adapter.capture_chart()
+
+    assert capture.viewport.left == -1600
+    assert screen.region is not None
+    assert screen.region.left == -1600
+
+
+def test_capture_chart_rejects_workspace_spanning_physical_monitors(
+    tmp_path: Path,
+) -> None:
+    monitors = [
+        {"left": 0, "top": 0, "width": 3840, "height": 1080},
+        {"left": 0, "top": 0, "width": 1920, "height": 1080},
+        {"left": 1920, "top": 0, "width": 1920, "height": 1080},
+    ]
+    screen = FakeScreen(FakeScreenshot(b"rgb", FakeSize(500, 360)), monitors)
+    adapter, _, _ = make_adapter(
+        tmp_path,
+        workspace_rectangle=FakeRectangle(1600, 74, 2100, 434),
+        screenshot=FakeScreenshot(b"rgb", FakeSize(500, 360)),
+        screen=screen,
+    )
+
+    with pytest.raises(ChartCaptureError, match="exactly one physical monitor"):
+        adapter.capture_chart()
+
+    assert screen.region is None
 
 def test_capture_chart_rejects_missing_workspace(tmp_path: Path) -> None:
     adapter, application, _ = make_adapter(tmp_path)

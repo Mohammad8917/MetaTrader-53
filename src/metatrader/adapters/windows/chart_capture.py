@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import ctypes
 import math
+import sys
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
     from pathlib import Path
     from types import TracebackType
 
@@ -17,6 +20,24 @@ from metatrader.application.ports.chart_interaction import ChartCapture, ScreenR
 _MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
+
+def _is_per_monitor_v2_dpi_aware() -> bool:
+    if sys.platform != "win32":
+        return False
+
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        get_context = user32.GetThreadDpiAwarenessContext
+        get_context.argtypes = []
+        get_context.restype = ctypes.c_void_p
+        are_equal = user32.AreDpiAwarenessContextsEqual
+        are_equal.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        are_equal.restype = ctypes.c_bool
+        return bool(
+            are_equal(get_context(), ctypes.c_void_p(-4))
+        )
+    except (AttributeError, OSError):
+        return False
 
 class ChartCaptureError(RuntimeError):
     """Raised when a trustworthy chart screenshot cannot be produced."""
@@ -86,6 +107,8 @@ class _Screenshot(Protocol):
 
 
 class _Screen(Protocol):
+    monitors: list[Mapping[str, int]]
+
     def __enter__(self) -> _Screen: ...
 
     def __exit__(
@@ -122,11 +145,13 @@ class WindowsChartCaptureAdapter:
         screen_factory: _ScreenFactory | None = None,
         png_encoder: _PngEncoder | None = None,
         region_factory: _RegionFactory | None = None,
+        dpi_awareness_probe: Callable[[], bool] | None = None,
     ) -> None:
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be finite and positive")
         self._terminal_path = terminal_path
         self._timeout_seconds = timeout_seconds
+        self._dpi_awareness_probe = dpi_awareness_probe or _is_per_monitor_v2_dpi_aware
 
         if (
             application_factory is None
@@ -166,6 +191,10 @@ class WindowsChartCaptureAdapter:
 
     def capture_chart(self) -> ChartCapture:
         """Capture a visible chart without starting or changing the terminal."""
+        if not self._dpi_awareness_probe():
+            raise ChartCaptureError(
+                "Chart capture requires Per-Monitor V2 DPI awareness in the calling process"
+            )
         if not self._terminal_path.is_file():
             raise ChartCaptureError(
                 f"MetaTrader terminal executable does not exist: {self._terminal_path}"
@@ -186,6 +215,7 @@ class WindowsChartCaptureAdapter:
             )
 
             with self._screen_factory() as screen:
+                self._validate_viewport_on_single_monitor(viewport, screen.monitors)
                 region = self._region_factory(
                     left=viewport.left,
                     top=viewport.top,
@@ -232,6 +262,34 @@ class WindowsChartCaptureAdapter:
             raise
         except Exception as exc:
             raise ChartCaptureError("Unable to capture the active MetaTrader chart") from exc
+
+    @staticmethod
+    def _validate_viewport_on_single_monitor(
+        viewport: ScreenRect, monitors: list[Mapping[str, int]]
+    ) -> None:
+        if len(monitors) < 2:
+            raise ChartCaptureError("MSS did not report individual physical monitor bounds")
+
+        matches = 0
+        for monitor in monitors[1:]:
+            monitor_rect = ScreenRect(
+                left=monitor["left"],
+                top=monitor["top"],
+                width=monitor["width"],
+                height=monitor["height"],
+            )
+            if (
+                viewport.left >= monitor_rect.left
+                and viewport.top >= monitor_rect.top
+                and viewport.left + viewport.width <= monitor_rect.left + monitor_rect.width
+                and viewport.top + viewport.height <= monitor_rect.top + monitor_rect.height
+            ):
+                matches += 1
+
+        if matches != 1:
+            raise ChartCaptureError(
+                "Workspace rectangle must be fully contained in exactly one physical monitor"
+            )
 
     def _wait_for_main_window(self, application: _Application) -> _Window:
         deadline = time.monotonic() + self._timeout_seconds
