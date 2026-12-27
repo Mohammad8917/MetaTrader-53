@@ -7,7 +7,7 @@ This document defines the executable local equivalents of the required CI gates.
 - `uv sync --locked --group dev` installs exactly the committed dependency graph.
 - `uv lock --check` verifies that project metadata and the lock file agree.
 - Runtime dependencies remain empty until an approved product requirement owns each dependency.
-- The first CI run can generate a missing lock file as a one-time bootstrap and publishes it as an artifact. That artifact must be reviewed and committed; subsequent runs reject a missing or stale lock file.
+- On a main-branch push, CI generates a missing lock with uv and commits only `uv.lock` using a fast-forward push. The generated file is also retained as a short-lived review artifact. Pull-request runs never write to the repository; they generate a temporary lock in the runner and validate against it. Once the lock is committed, every subsequent run rejects a missing or stale lock.
 
 ## Quality commands
 
@@ -18,7 +18,7 @@ This document defines the executable local equivalents of the required CI gates.
 - `uv run --locked pytest`
 - `uv run --locked bandit -r src/metatrader -c pyproject.toml`
 - `uv run --locked pip-audit`
-- `uv build`
+- `uv build --no-build-isolation`
 
 ## Compatibility gate
 
