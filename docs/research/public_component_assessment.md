@@ -12,6 +12,8 @@ Assessment date: 2026-12-27. The goal is to select only components that material
 
 These packages are pinned in the optional `desktop` extra and installed by all Windows CI matrix legs. No package source is copied into `src/`; package licenses remain with their distributions. Pywinauto is the only mouse/keyboard owner; do not combine it with PyAutoGUI.
 
+MSS 10.2.0 introduces the unified `mss.MSS` class and deprecates the `mss.mss()` factory. New adapter code must construct `MSS()` directly, capture a bounded region with `grab()`, and encode the returned RGB bytes with `mss.tools.to_png()`. The selected pinned version is already 10.2.0; no dependency upgrade or additional image library is needed. See the [MSS 10.2.0 release notes](https://python-mss.readthedocs.io/stable/release-history/v10.2.0.html), [API reference](https://python-mss.readthedocs.io/stable/api.html), and [region-capture examples](https://python-mss.readthedocs.io/v10.2.0/examples.html).
+
 ## Rejected or deferred projects
 
 | Project | Reason not imported |
