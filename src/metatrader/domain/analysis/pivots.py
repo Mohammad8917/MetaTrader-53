@@ -17,13 +17,18 @@ PivotKind = Literal["high", "low"]
 
 @dataclass(frozen=True, slots=True)
 class OHLCBar:
+    """Immutable OHLC values; timestamp is the bar-close time."""
+
     timestamp: datetime
     open: Decimal
     high: Decimal
     low: Decimal
     close: Decimal
+    is_closed: bool
 
     def __post_init__(self) -> None:
+        if not isinstance(self.is_closed, bool):
+            raise TypeError("is_closed must be a boolean")
         if not isinstance(self.timestamp, datetime):
             raise TypeError("timestamp must be a datetime")
         if self.timestamp.tzinfo is None or self.timestamp.utcoffset() is None:
@@ -46,6 +51,34 @@ class ConfirmedPivot:
     confirmation_timestamp: datetime
     pivot_index: int
     confirmation_index: int
+
+    def __post_init__(self) -> None:
+        if self.kind not in ("high", "low"):
+            raise ValueError("kind must be 'high' or 'low'")
+        for name, value in (
+            ("timestamp", self.timestamp),
+            ("confirmation_timestamp", self.confirmation_timestamp),
+        ):
+            if not isinstance(value, datetime):
+                raise TypeError(f"{name} must be a datetime")
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError(f"{name} must be timezone-aware")
+        if self.timestamp >= self.confirmation_timestamp:
+            raise ValueError("pivot timestamp must precede confirmation timestamp")
+        if not isinstance(self.price, Decimal) or not self.price.is_finite():
+            raise ValueError("price must be a finite Decimal")
+        if (
+            not isinstance(self.pivot_index, int)
+            or isinstance(self.pivot_index, bool)
+            or self.pivot_index < 0
+        ):
+            raise ValueError("pivot_index must be a non-negative integer")
+        if (
+            not isinstance(self.confirmation_index, int)
+            or isinstance(self.confirmation_index, bool)
+            or self.confirmation_index <= self.pivot_index
+        ):
+            raise ValueError("confirmation_index must be an integer after pivot_index")
 
 
 class ConfirmedPivotDetector:
@@ -79,6 +112,8 @@ class ConfirmedPivotDetector:
     def update(self, bar: OHLCBar) -> tuple[ConfirmedPivot, ...]:
         if not isinstance(bar, OHLCBar):
             raise TypeError("bar must be a validated OHLCBar")
+        if not bar.is_closed:
+            raise ValueError("only completed bars can confirm pivots")
         if self._last_timestamp is not None and bar.timestamp <= self._last_timestamp:
             raise ValueError("bar timestamps must be strictly increasing")
 

@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from metatrader.domain.analysis.pivots import (
+    ConfirmedPivot,
     ConfirmedPivotDetector,
     OHLCBar,
 )
@@ -13,7 +14,12 @@ BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 def bar(index: int, high: str, low: str) -> OHLCBar:
     return OHLCBar(
-        BASE + timedelta(minutes=index), Decimal("10"), Decimal(high), Decimal(low), Decimal("10")
+        BASE + timedelta(minutes=index),
+        Decimal("10"),
+        Decimal(high),
+        Decimal(low),
+        Decimal("10"),
+        True,
     )
 
 
@@ -85,15 +91,15 @@ def test_strict_flag_validation() -> None:
 
 def test_bar_validation() -> None:
     with pytest.raises(TypeError, match="datetime"):
-        OHLCBar("bad", Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"))  # type: ignore[arg-type]
+        OHLCBar("bad", Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"), True)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="timezone-aware"):
-        OHLCBar(datetime(2026, 1, 1), Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"))
+        OHLCBar(datetime(2026, 1, 1), Decimal("1"), Decimal("2"), Decimal("0"), Decimal("1"), True)
     with pytest.raises(TypeError, match="Decimal"):
-        OHLCBar(BASE, 1, Decimal("2"), Decimal("0"), Decimal("1"))  # type: ignore[arg-type]
+        OHLCBar(BASE, 1, Decimal("2"), Decimal("0"), Decimal("1"), True)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="finite"):
-        OHLCBar(BASE, Decimal("1"), Decimal("NaN"), Decimal("0"), Decimal("1"))
+        OHLCBar(BASE, Decimal("1"), Decimal("NaN"), Decimal("0"), Decimal("1"), True)
     with pytest.raises(ValueError, match="low <= open/close <= high"):
-        OHLCBar(BASE, Decimal("3"), Decimal("2"), Decimal("0"), Decimal("1"))
+        OHLCBar(BASE, Decimal("3"), Decimal("2"), Decimal("0"), Decimal("1"), True)
 
 
 def test_invalid_or_non_monotonic_input_does_not_advance_detector() -> None:
@@ -110,3 +116,61 @@ def test_invalid_or_non_monotonic_input_does_not_advance_detector() -> None:
     detector.update(bar(0, "12", "8"))
     detector.update(bar(1, "20", "1"))
     assert len(detector.update(bar(2, "13", "7"))) == 2
+
+
+def test_provisional_bar_cannot_confirm_a_pivot() -> None:
+    detector = ConfirmedPivotDetector(1)
+    provisional = OHLCBar(
+        BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), False
+    )
+    with pytest.raises(ValueError, match="completed bars"):
+        detector.update(provisional)
+    assert detector.bars_seen == 0
+
+
+def test_bar_closed_flag_must_be_boolean() -> None:
+    with pytest.raises(TypeError, match="is_closed"):
+        OHLCBar(
+            BASE, Decimal("10"), Decimal("12"), Decimal("8"), Decimal("10"), 1
+        )  # type: ignore[arg-type]
+
+
+def test_confirmed_pivot_rejects_invalid_kind_time_price_and_indices() -> None:
+    valid = {
+        "kind": "high",
+        "timestamp": BASE,
+        "price": Decimal("12"),
+        "confirmation_timestamp": BASE + timedelta(minutes=1),
+        "pivot_index": 0,
+        "confirmation_index": 1,
+    }
+    with pytest.raises(ValueError, match="kind"):
+        ConfirmedPivot(**(valid | {"kind": "side"}))  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="datetime"):
+        ConfirmedPivot(**(valid | {"timestamp": "bad"}))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="timezone-aware"):
+        ConfirmedPivot(**(valid | {"timestamp": datetime(2026, 1, 1)}))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="precede"):
+        ConfirmedPivot(**(valid | {"confirmation_timestamp": BASE}))
+    with pytest.raises(ValueError, match="finite Decimal"):
+        ConfirmedPivot(**(valid | {"price": Decimal("NaN")}))
+    with pytest.raises(ValueError, match="non-negative integer"):
+        ConfirmedPivot(**(valid | {"pivot_index": True}))
+    with pytest.raises(ValueError, match="after pivot_index"):
+        ConfirmedPivot(**(valid | {"confirmation_index": 0}))
+
+
+
+def test_confirmed_pivot_rejects_non_decimal_and_boolean_confirmation_index() -> None:
+    valid = {
+        "kind": "high",
+        "timestamp": BASE,
+        "price": Decimal("12"),
+        "confirmation_timestamp": BASE + timedelta(minutes=1),
+        "pivot_index": 0,
+        "confirmation_index": 1,
+    }
+    with pytest.raises(ValueError, match="finite Decimal"):
+        ConfirmedPivot(**(valid | {"price": 12}))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="after pivot_index"):
+        ConfirmedPivot(**(valid | {"confirmation_index": True}))
