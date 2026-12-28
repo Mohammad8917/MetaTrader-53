@@ -108,15 +108,17 @@ class FakeProcessNotFoundError(Exception):
 class FakeApplication:
     def __init__(self, windows: list[FakeWindow]) -> None:
         self._windows = windows
-        self.connected_path: str | None = None
+        self.connected_pid: int | None = None
         self.connected_timeout: float | None = None
+        self.process = 0
         self.connect_error: Exception | None = None
         self.started_command: str | None = None
         self.started_timeout: float | None = None
         self.window_results: list[list[FakeWindow]] = []
 
-    def connect(self, *, path: str, timeout: float) -> None:
-        self.connected_path = path
+    def connect(self, *, pid: int, timeout: float) -> None:
+        self.connected_pid = pid
+        self.process = pid
         self.connected_timeout = timeout
         if self.connect_error is not None:
             raise self.connect_error
@@ -208,6 +210,7 @@ def make_adapter(
     dpi_awareness_probe: Callable[[], bool] | None = None,
     occlusion_probe: Callable[[int, ScreenRect], bool] | None = None,
     connect_error: Exception | None = None,
+    terminal_window_enumerator: Callable[[Path], list[object]] | None = None,
     timeout_seconds: float = 5.0,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
     terminal = tmp_path / "terminal64.exe"
@@ -232,6 +235,15 @@ def make_adapter(
     capture_screen = screen or FakeScreen(screenshot, monitors)
     png_bytes = png if png is not None else _make_png(screenshot.size.width, screenshot.size.height)
 
+    def enumerate_terminal_windows(_: Path) -> list[object]:
+        matching = [
+            window for window in selected_main_windows
+            if window.class_name() == "MetaQuotes::MetaTrader::5.00"
+        ]
+        if not matching:
+            return []
+        return [chart_capture_module._TerminalWindow(1234, matching[0].handle)]
+
     def application_factory(*, backend: str) -> FakeApplication:
         assert backend == "uia"
         return application
@@ -251,6 +263,11 @@ def make_adapter(
         terminal,
         timeout_seconds=timeout_seconds,
         application_factory=cast("object", application_factory),  # type: ignore[arg-type]
+        terminal_window_enumerator=cast(
+            "object",
+            terminal_window_enumerator if terminal_window_enumerator is not None
+            else enumerate_terminal_windows,
+        ),  # type: ignore[arg-type]
         screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
         png_encoder=cast("object", png_encoder),  # type: ignore[arg-type]
         region_factory=cast("object", region_factory),  # type: ignore[arg-type]
@@ -262,6 +279,66 @@ def make_adapter(
         ),
     )
     return adapter, application, capture_screen
+
+
+def test_capture_chart_rejects_multiple_matching_terminal_processes(tmp_path: Path) -> None:
+    windows = [
+        chart_capture_module._TerminalWindow(1234, 101),
+        chart_capture_module._TerminalWindow(5678, 202),
+    ]
+    adapter, application, screen = make_adapter(
+        tmp_path,
+        terminal_window_enumerator=lambda _path: windows,
+    )
+
+    with pytest.raises(ChartCaptureError, match="found 2"):
+        adapter.capture_chart()
+
+    assert application.connected_pid is None
+    assert screen.region is None
+
+
+def test_capture_chart_rejects_terminal_identity_change_before_capture(tmp_path: Path) -> None:
+    selected = chart_capture_module._TerminalWindow(1234, 101)
+    changed = chart_capture_module._TerminalWindow(5678, 202)
+    calls = 0
+
+    def enumerate_windows(_: Path) -> list[object]:
+        nonlocal calls
+        calls += 1
+        return [selected] if calls == 1 else [changed]
+
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        terminal_window_enumerator=enumerate_windows,
+    )
+
+    with pytest.raises(ChartCaptureError, match="identity changed before capture"):
+        adapter.capture_chart()
+
+    assert screen.region is None
+
+
+def test_capture_chart_discards_image_when_terminal_identity_changes_after_capture(
+    tmp_path: Path,
+) -> None:
+    selected = chart_capture_module._TerminalWindow(1234, 101)
+    calls = 0
+
+    def enumerate_windows(_: Path) -> list[object]:
+        nonlocal calls
+        calls += 1
+        return [selected] if calls < 3 else []
+
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        terminal_window_enumerator=enumerate_windows,
+    )
+
+    with pytest.raises(ChartCaptureError, match="identity changed during capture"):
+        adapter.capture_chart()
+
+    assert screen.region == FakeRegion(0, 74, 1366, 360)
 
 
 @pytest.mark.parametrize("contexts_equal", [True, False])
@@ -308,7 +385,7 @@ def test_capture_chart_requires_per_monitor_v2_dpi_awareness_before_connect(
     with pytest.raises(ChartCaptureError, match="Per-Monitor V2 DPI awareness"):
         adapter.capture_chart()
 
-    assert application.connected_path is None
+    assert application.connected_pid is None
     assert screen.region is None
 
 
@@ -366,7 +443,7 @@ def test_capture_chart_preserves_window_geometry_and_identity(tmp_path: Path) ->
 
     capture = adapter.capture_chart()
 
-    assert application.connected_path == str(tmp_path / "terminal64.exe")
+    assert application.connected_pid == 1234
     assert application.connected_timeout == 5.0
     assert capture.symbol == "XAUUSD."
     assert capture.timeframe == "Weekly"
@@ -648,8 +725,8 @@ def test_capture_chart_rejects_multiple_charts_even_when_one_is_focused(
 @pytest.mark.parametrize(
     ("main_windows", "expected_message"),
     [
-        ([], "Timed out waiting for the visible MetaTrader main window"),
-        ([FakeWindow()], "Timed out waiting for the visible MetaTrader main window"),
+        ([], "Expected exactly one MT5 main window for the configured executable; found 0"),
+        ([FakeWindow()], "Expected exactly one MT5 main window for the configured executable; found 0"),
         (
             [
                 FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),

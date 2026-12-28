@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import ntpath
 import struct
 import sys
 import time
@@ -131,6 +132,102 @@ class _ChartIdentity:
     timeframe: str
 
 
+@dataclass(frozen=True, slots=True)
+class _TerminalWindow:
+    process_id: int
+    handle: int
+
+
+def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
+    """Find MT5 main-window processes by exact executable path, never substring."""
+    if sys.platform != "win32":
+        raise OSError("MetaTrader terminal discovery is available only on Windows")
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_ssize_t)
+
+    enum_windows = user32.EnumWindows
+    enum_windows.argtypes = [callback_type, ctypes.c_ssize_t]
+    enum_windows.restype = ctypes.c_bool
+    get_class_name = user32.GetClassNameW
+    get_class_name.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    get_class_name.restype = ctypes.c_int
+    get_window_thread_process_id = user32.GetWindowThreadProcessId
+    get_window_thread_process_id.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_ulong),
+    ]
+    get_window_thread_process_id.restype = ctypes.c_ulong
+
+    open_process = kernel32.OpenProcess
+    open_process.argtypes = [ctypes.c_ulong, ctypes.c_bool, ctypes.c_ulong]
+    open_process.restype = ctypes.c_void_p
+    query_image_path = kernel32.QueryFullProcessImageNameW
+    query_image_path.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_ulong,
+        ctypes.c_wchar_p,
+        ctypes.POINTER(ctypes.c_ulong),
+    ]
+    query_image_path.restype = ctypes.c_bool
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [ctypes.c_void_p]
+    close_handle.restype = ctypes.c_bool
+
+    expected_path = ntpath.normcase(ntpath.normpath(str(terminal_path.resolve(strict=True))))
+    matches: list[_TerminalWindow] = []
+    failures: list[str] = []
+
+    def inspect_window(raw_handle: int, _parameter: int) -> bool:
+        handle = int(raw_handle or 0)
+        if handle == 0:
+            return True
+
+        class_name = ctypes.create_unicode_buffer(256)
+        if get_class_name(ctypes.c_void_p(handle), class_name, len(class_name)) == 0:
+            return True
+        if class_name.value != _MAIN_WINDOW_CLASS:
+            return True
+
+        process_id = ctypes.c_ulong()
+        thread_id = get_window_thread_process_id(
+            ctypes.c_void_p(handle), ctypes.byref(process_id)
+        )
+        if thread_id == 0 or process_id.value == 0:
+            failures.append("Could not identify the process owning an MT5 main window")
+            return False
+
+        process_handle = open_process(0x1000, False, process_id.value)
+        if not process_handle:
+            failures.append(f"Could not inspect MT5 process {process_id.value}")
+            return False
+
+        try:
+            image_path = ctypes.create_unicode_buffer(32768)
+            path_length = ctypes.c_ulong(len(image_path))
+            if not query_image_path(
+                process_handle, 0, image_path, ctypes.byref(path_length)
+            ):
+                failures.append(f"Could not read executable path for MT5 process {process_id.value}")
+                return False
+            actual_path = ntpath.normcase(ntpath.normpath(image_path.value))
+            if actual_path == expected_path:
+                matches.append(_TerminalWindow(process_id.value, handle))
+        finally:
+            close_handle(process_handle)
+        return True
+
+    callback = callback_type(inspect_window)
+    enumerated = bool(enum_windows(callback, 0))
+    if failures:
+        raise OSError("; ".join(failures))
+    if not enumerated:
+        error_code = ctypes.get_last_error()
+        raise OSError(error_code, "EnumWindows failed during MetaTrader discovery")
+    return sorted(matches, key=lambda item: (item.process_id, item.handle))
+
+
 class _Rectangle(Protocol):
     left: int
     top: int
@@ -161,13 +258,19 @@ class _Window(Protocol):
 
 
 class _Application(Protocol):
-    def connect(self, *, path: str, timeout: float) -> None: ...
+    process: int
+
+    def connect(self, *, pid: int, timeout: float) -> None: ...
 
     def windows(self) -> list[_Window]: ...
 
 
 class _ApplicationFactory(Protocol):
     def __call__(self, *, backend: str) -> _Application: ...
+
+
+class _TerminalWindowEnumerator(Protocol):
+    def __call__(self, terminal_path: Path) -> list[_TerminalWindow]: ...
 
 
 class _Size(Protocol):
@@ -224,6 +327,7 @@ class WindowsChartCaptureAdapter:
         *,
         timeout_seconds: float = 5.0,
         application_factory: _ApplicationFactory | None = None,
+        terminal_window_enumerator: _TerminalWindowEnumerator | None = None,
         screen_factory: _ScreenFactory | None = None,
         png_encoder: _PngEncoder | None = None,
         region_factory: _RegionFactory | None = None,
@@ -233,6 +337,11 @@ class WindowsChartCaptureAdapter:
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be finite and positive")
         self._terminal_path = terminal_path
+        self._terminal_window_enumerator = (
+            terminal_window_enumerator
+            if terminal_window_enumerator is not None
+            else _enumerate_terminal_windows
+        )
         self._timeout_seconds = timeout_seconds
         self._dpi_awareness_probe = (
             dpi_awareness_probe if dpi_awareness_probe is not None else _is_per_monitor_v2_dpi_aware
@@ -298,9 +407,21 @@ class WindowsChartCaptureAdapter:
             )
 
         try:
+            terminal_windows = self._terminal_window_enumerator(self._terminal_path)
+            if len(terminal_windows) != 1:
+                raise ChartCaptureError(
+                    "Expected exactly one MT5 main window for the configured executable; "
+                    f"found {len(terminal_windows)}"
+                )
+            terminal_window = terminal_windows[0]
+
             application = self._application_factory(backend="uia")
-            application.connect(path=str(self._terminal_path), timeout=self._timeout_seconds)
+            application.connect(pid=terminal_window.process_id, timeout=self._timeout_seconds)
+            if application.process != terminal_window.process_id:
+                raise ChartCaptureError("UI Automation connected to an unexpected process")
             main_window = self._wait_for_main_window(application)
+            if main_window.handle != terminal_window.handle:
+                raise ChartCaptureError("The connected process main window changed during discovery")
             chart_window, identity = self._find_active_chart(main_window)
             workspace = self._find_chart_workspace(main_window)
             rectangle = workspace.rectangle()
@@ -310,6 +431,9 @@ class WindowsChartCaptureAdapter:
                 width=rectangle.right - rectangle.left,
                 height=rectangle.bottom - rectangle.top,
             )
+
+            if self._terminal_window_enumerator(self._terminal_path) != [terminal_window]:
+                raise ChartCaptureError("MetaTrader process or main-window identity changed before capture")
 
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
@@ -338,6 +462,11 @@ class WindowsChartCaptureAdapter:
                 image_png = self._png_encoder(screenshot.rgb, screenshot.size)
 
             # Workspace pixels are not chart-child pixels; revalidate provenance before return.
+            if (
+                application.process != terminal_window.process_id
+                or self._terminal_window_enumerator(self._terminal_path) != [terminal_window]
+            ):
+                raise ChartCaptureError("MetaTrader process or main-window identity changed during capture")
             self._require_main_window_visible(main_window)
             _, current_identity = self._find_active_chart(main_window)
             current_rectangle = self._find_chart_workspace(main_window).rectangle()
