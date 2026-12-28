@@ -570,7 +570,6 @@ class WindowsChartCaptureAdapter:
                 "Workspace rectangle must be fully contained in exactly one physical monitor"
             )
 
-
     def _wait_for_terminal_window(self) -> _TerminalWindow:
         deadline = time.monotonic() + self._timeout_seconds
         while True:
