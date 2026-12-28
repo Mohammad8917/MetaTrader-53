@@ -194,6 +194,8 @@ class ConfirmedPivotDetector:
         pivot_price = getattr(window[plateau_end][1], field)
         plateau_start = plateau_end
         for _ in range(self._allowed_equal_bars):
+            if plateau_start == 0:
+                break
             previous_price = getattr(window[plateau_start - 1][1], field)
             if previous_price != pivot_price:
                 break

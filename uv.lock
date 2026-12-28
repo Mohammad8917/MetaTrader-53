@@ -623,6 +623,7 @@ source = { editable = "." }
 [package.optional-dependencies]
 desktop = [
     { name = "mss" },
+    { name = "numpy" },
     { name = "opencv-python-headless" },
     { name = "pywinauto" },
 ]
@@ -642,6 +643,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "mss", marker = "extra == 'desktop'", specifier = "==10.2.0" },
+    { name = "numpy", marker = "extra == 'desktop'", specifier = "==2.5.5" },
     { name = "opencv-python-headless", marker = "extra == 'desktop'", specifier = "==5.1.0.95" },
     { name = "pywinauto", marker = "extra == 'desktop'", specifier = "==0.6.9" },
 ]

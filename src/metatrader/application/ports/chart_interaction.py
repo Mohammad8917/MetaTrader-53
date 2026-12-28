@@ -16,39 +16,61 @@ DrawingTool = Literal[
 ]
 
 
+def _require_integer(value: int, field: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{field} must be an integer")
+
+
 @dataclass(frozen=True, slots=True)
 class ScreenPoint:
+    """Absolute physical-pixel point in Windows virtual-desktop coordinates."""
+
     x: int
     y: int
 
     def __post_init__(self) -> None:
-        if self.x < 0 or self.y < 0:
-            raise ValueError("Screen coordinates must be non-negative")
+        _require_integer(self.x, "x")
+        _require_integer(self.y, "y")
 
 
 @dataclass(frozen=True, slots=True)
 class ScreenRect:
+    """Physical-pixel rectangle in virtual-desktop space; origin may be negative."""
+
     left: int
     top: int
     width: int
     height: int
 
     def __post_init__(self) -> None:
-        if self.left < 0 or self.top < 0:
-            raise ValueError("Screen rectangle origin must be non-negative")
+        _require_integer(self.left, "left")
+        _require_integer(self.top, "top")
+        _require_integer(self.width, "width")
+        _require_integer(self.height, "height")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("Screen rectangle dimensions must be positive")
 
 
+CaptureScope = Literal["workspace"]
+
+
 @dataclass(frozen=True, slots=True)
 class ChartCapture:
+    """One-chart Workspace image; viewport is not plot-area bounds.
+
+    ``captured_at`` is recorded immediately after MSS acquisition.
+    """
+
     image_png: bytes
     captured_at: datetime
     symbol: str
     timeframe: str
     viewport: ScreenRect
+    capture_scope: CaptureScope = "workspace"
 
     def __post_init__(self) -> None:
+        if self.capture_scope != "workspace":
+            raise ValueError("Current chart capture scope must be workspace")
         if not self.image_png:
             raise ValueError("Chart capture must contain image bytes")
         if not self.symbol.strip() or not self.timeframe.strip():
@@ -58,10 +80,10 @@ class ChartCapture:
 
 
 class ChartInteractionPort(Protocol):
-    """Bounded human-style interaction with the active MT5 chart; no trade execution."""
+    """Bounded human-style interaction with MT5; no trade execution."""
 
     def capture_chart(self) -> ChartCapture:
-        """Capture the active chart region and its observed identity."""
+        """Capture a single-chart Workspace; the image is not guaranteed plot-only."""
 
     def focus_chart(self) -> None:
         """Focus the verified active chart."""
