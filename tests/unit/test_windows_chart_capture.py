@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import builtins
+import ctypes
 import struct
 import zlib
 from dataclasses import dataclass
