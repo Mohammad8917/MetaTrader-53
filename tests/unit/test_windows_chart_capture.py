@@ -536,9 +536,7 @@ def test_capture_chart_rejects_unexpected_connected_process_id(tmp_path: Path) -
 def test_capture_chart_rejects_main_window_handle_mismatch(tmp_path: Path) -> None:
     adapter, _, screen = make_adapter(
         tmp_path,
-        terminal_window_enumerator=lambda _path: [
-            chart_capture_module._TerminalWindow(1234, 999)
-        ],
+        terminal_window_enumerator=lambda _path: [chart_capture_module._TerminalWindow(1234, 999)],
     )
 
     with pytest.raises(ChartCaptureError, match="main window changed during discovery"):
