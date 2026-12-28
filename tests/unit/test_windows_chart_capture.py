@@ -201,9 +201,7 @@ def install_process_discovery_apis(
                 return False
         return enum_windows_ok
 
-    def get_class_name(
-        raw_handle: object, buffer: object, _buffer_length: int
-    ) -> int:
+    def get_class_name(raw_handle: object, buffer: object, _buffer_length: int) -> int:
         if not class_name_ok:
             return 0
         handle = raw_handle.value if isinstance(raw_handle, ctypes.c_void_p) else raw_handle
@@ -321,7 +319,8 @@ def make_adapter(
 
     def enumerate_terminal_windows(_: Path) -> list[object]:
         matching = [
-            window for window in selected_main_windows
+            window
+            for window in selected_main_windows
             if window.class_name() == "MetaQuotes::MetaTrader::5.00"
         ]
         if not matching:
@@ -349,7 +348,8 @@ def make_adapter(
         application_factory=cast("object", application_factory),  # type: ignore[arg-type]
         terminal_window_enumerator=cast(
             "object",
-            terminal_window_enumerator if terminal_window_enumerator is not None
+            terminal_window_enumerator
+            if terminal_window_enumerator is not None
             else enumerate_terminal_windows,
         ),  # type: ignore[arg-type]
         screen_factory=cast("object", screen_factory),  # type: ignore[arg-type]
@@ -399,6 +399,21 @@ def test_terminal_window_enumerator_skips_null_and_unreadable_non_mt5_windows(
         monkeypatch,
         windows={0: ("", 0), 303: ("OtherWindow", 9999), 404: ("", 1111)},
         executable_paths={},
+    )
+
+    assert chart_capture_module._enumerate_terminal_windows(terminal) == []
+
+
+def test_terminal_window_enumerator_skips_windows_with_unreadable_class_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    install_process_discovery_apis(
+        monkeypatch,
+        windows={101: ("MetaQuotes::MetaTrader::5.00", 1234)},
+        executable_paths={},
+        class_name_ok=False,
     )
 
     assert chart_capture_module._enumerate_terminal_windows(terminal) == []
@@ -906,7 +921,10 @@ def test_capture_chart_rejects_multiple_charts_even_when_one_is_focused(
     ("main_windows", "expected_message"),
     [
         ([], "Expected exactly one MT5 main window for the configured executable; found 0"),
-        ([FakeWindow()], "Expected exactly one MT5 main window for the configured executable; found 0"),
+        (
+            [FakeWindow()],
+            "Expected exactly one MT5 main window for the configured executable; found 0",
+        ),
         (
             [
                 FakeWindow(window_class="MetaQuotes::MetaTrader::5.00"),

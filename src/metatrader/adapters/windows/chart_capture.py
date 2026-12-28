@@ -146,11 +146,11 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_ssize_t)
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_ssize_t)
 
     enum_windows = user32.EnumWindows
     enum_windows.argtypes = [callback_type, ctypes.c_ssize_t]
-    enum_windows.restype = ctypes.c_bool
+    enum_windows.restype = ctypes.c_int
     get_class_name = user32.GetClassNameW
     get_class_name.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
     get_class_name.restype = ctypes.c_int
@@ -162,7 +162,7 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
     get_window_thread_process_id.restype = ctypes.c_ulong
 
     open_process = kernel32.OpenProcess
-    open_process.argtypes = [ctypes.c_ulong, ctypes.c_bool, ctypes.c_ulong]
+    open_process.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
     open_process.restype = ctypes.c_void_p
     query_image_path = kernel32.QueryFullProcessImageNameW
     query_image_path.argtypes = [
@@ -171,10 +171,10 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
         ctypes.c_wchar_p,
         ctypes.POINTER(ctypes.c_ulong),
     ]
-    query_image_path.restype = ctypes.c_bool
+    query_image_path.restype = ctypes.c_int
     close_handle = kernel32.CloseHandle
     close_handle.argtypes = [ctypes.c_void_p]
-    close_handle.restype = ctypes.c_bool
+    close_handle.restype = ctypes.c_int
 
     expected_path = ntpath.normcase(ntpath.normpath(ntpath.abspath(str(terminal_path))))
     matches: list[_TerminalWindow] = []
@@ -192,9 +192,7 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
             return True
 
         process_id = ctypes.c_ulong()
-        thread_id = get_window_thread_process_id(
-            ctypes.c_void_p(handle), ctypes.byref(process_id)
-        )
+        thread_id = get_window_thread_process_id(ctypes.c_void_p(handle), ctypes.byref(process_id))
         if thread_id == 0 or process_id.value == 0:
             failures.append("Could not identify the process owning an MT5 main window")
             return False
@@ -209,9 +207,7 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
         try:
             image_path = ctypes.create_unicode_buffer(32768)
             path_length = ctypes.c_ulong(len(image_path))
-            if not query_image_path(
-                process_handle, 0, image_path, ctypes.byref(path_length)
-            ):
+            if not query_image_path(process_handle, 0, image_path, ctypes.byref(path_length)):
                 failures.append(
                     f"Could not read executable path for MT5 process {process_id.value}"
                 )
@@ -427,9 +423,7 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError("UI Automation connected to an unexpected process")
             main_window = self._wait_for_main_window(application)
             if main_window.handle != terminal_window.handle:
-                raise ChartCaptureError(
-                    "The connected process main window changed during discovery"
-                )
+                raise ChartCaptureError("The connected process main window changed during discovery")
             chart_window, identity = self._find_active_chart(main_window)
             workspace = self._find_chart_workspace(main_window)
             rectangle = workspace.rectangle()
@@ -441,9 +435,7 @@ class WindowsChartCaptureAdapter:
             )
 
             if self._terminal_window_enumerator(self._terminal_path) != [terminal_window]:
-                raise ChartCaptureError(
-                    "MetaTrader process or main-window identity changed before capture"
-                )
+                raise ChartCaptureError("MetaTrader process or main-window identity changed before capture")
 
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
@@ -476,9 +468,7 @@ class WindowsChartCaptureAdapter:
                 application.process != terminal_window.process_id
                 or self._terminal_window_enumerator(self._terminal_path) != [terminal_window]
             ):
-                raise ChartCaptureError(
-                    "MetaTrader process or main-window identity changed during capture"
-                )
+                raise ChartCaptureError("MetaTrader process or main-window identity changed during capture")
             self._require_main_window_visible(main_window)
             _, current_identity = self._find_active_chart(main_window)
             current_rectangle = self._find_chart_workspace(main_window).rectangle()
