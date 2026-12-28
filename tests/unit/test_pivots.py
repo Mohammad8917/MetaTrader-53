@@ -1,7 +1,7 @@
 import sys
 from datetime import UTC, datetime, timedelta, tzinfo
-from types import SimpleNamespace
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
@@ -286,10 +286,10 @@ def test_plateau_without_enough_preceding_history_is_rejected() -> None:
 
 
 class _NoUTCOffset(tzinfo):
-    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+    def utcoffset(self, _dt: datetime | None) -> timedelta | None:
         return None
 
-    def dst(self, dt: datetime | None) -> timedelta | None:
+    def dst(self, _dt: datetime | None) -> timedelta | None:
         return None
 
 
