@@ -9,3 +9,5 @@ Contains project-specific scope, architecture decisions, platform constraints, a
 - `verification/`: project evidence and verification records.
 - `development/`: environment and delivery procedures.
 - `standards/`: links to canonical external standards.
+
+- `product/PRODUCT_CAPABILITIES_NOTEBOOK.md`: canonical imported product-capability notebook; requirements only, not implementation evidence. Detailed contracts remain in the corresponding product, architecture, platform, and verification documents.
