@@ -214,18 +214,14 @@ def install_process_discovery_apis(
     def get_window_thread_process_id(raw_handle: object, process_id: object) -> int:
         handle = raw_handle.value if isinstance(raw_handle, ctypes.c_void_p) else raw_handle
         process_id._obj.value = (
-            windows[int(handle)][1]
-            if reported_process_id is None
-            else reported_process_id
+            windows[int(handle)][1] if reported_process_id is None else reported_process_id
         )
         return thread_id
 
     def open_process(_access: int, _inherit: bool, process_id: int) -> int | None:
         return process_id + 50000 if open_process_ok else None
 
-    def query_image_path(
-        process_handle: int, _flags: int, buffer: object, _length: object
-    ) -> bool:
+    def query_image_path(process_handle: int, _flags: int, buffer: object, _length: object) -> bool:
         if not query_path_ok:
             return False
         buffer.value = executable_paths[process_handle - 50000]

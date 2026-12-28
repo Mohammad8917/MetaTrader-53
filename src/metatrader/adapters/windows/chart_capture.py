@@ -197,9 +197,7 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
             failures.append("Could not identify the process owning an MT5 main window")
             return False
 
-        process_handle = open_process(
-            _PROCESS_QUERY_LIMITED_INFORMATION, False, process_id.value
-        )
+        process_handle = open_process(_PROCESS_QUERY_LIMITED_INFORMATION, False, process_id.value)
         if not process_handle:
             failures.append(f"Could not inspect MT5 process {process_id.value}")
             return False
@@ -217,7 +215,9 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
                 matches.append(_TerminalWindow(process_id.value, handle))
         finally:
             if not close_handle(process_handle):
-                failures.append(f"Could not close process handle for MT5 process {process_id.value}")
+                failures.append(
+                    f"Could not close process handle for MT5 process {process_id.value}"
+                )
         return True
 
     callback = callback_type(inspect_window)
