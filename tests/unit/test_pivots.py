@@ -343,9 +343,7 @@ def test_equal_bar_before_preceding_window_does_not_reject_pivot() -> None:
     )
     events = tuple(event for item in bars for event in detector.update(item))
     assert any(
-        event.kind == "high"
-        and event.price == Decimal("20")
-        and event.pivot_index == 2
+        event.kind == "high" and event.price == Decimal("20") and event.pivot_index == 2
         for event in events
     )
 
@@ -360,9 +358,7 @@ def test_bars_older_than_preceding_window_do_not_affect_pivot() -> None:
     )
     events = tuple(event for item in bars for event in detector.update(item))
     assert any(
-        event.kind == "high"
-        and event.price == Decimal("20")
-        and event.pivot_index == 2
+        event.kind == "high" and event.price == Decimal("20") and event.pivot_index == 2
         for event in events
     )
 
@@ -409,9 +405,7 @@ def test_equal_prices_anywhere_in_comparison_windows_reject_pivots(
 ) -> None:
     detector = ConfirmedPivotDetector(preceding, following)
     events = tuple(event for item in bars for event in detector.update(item))
-    assert not any(
-        event.kind == kind and event.pivot_index == pivot_index for event in events
-    )
+    assert not any(event.kind == kind and event.pivot_index == pivot_index for event in events)
 
 
 @pytest.mark.parametrize(
@@ -448,11 +442,7 @@ def test_plateau_midpoint_for_three_equal_bars(
 ) -> None:
     detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=2)
     events = tuple(event for item in bars for event in detector.update(item))
-    pivots = [
-        event
-        for event in events
-        if event.kind == kind and event.price == expected_price
-    ]
+    pivots = [event for event in events if event.kind == kind and event.price == expected_price]
     assert len(pivots) == 1
     assert pivots[0].pivot_index == 2
     assert pivots[0].confirmation_index == 4
