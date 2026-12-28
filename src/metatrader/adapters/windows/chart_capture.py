@@ -417,7 +417,9 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError("UI Automation connected to an unexpected process")
             main_window = self._wait_for_main_window(application)
             if main_window.handle != terminal_window.handle:
-                raise ChartCaptureError("The connected process main window changed during discovery")
+                raise ChartCaptureError(
+                    "The connected process main window changed during discovery"
+                )
             chart_window, identity = self._find_active_chart(main_window)
             workspace = self._find_chart_workspace(main_window)
             rectangle = workspace.rectangle()
@@ -429,7 +431,9 @@ class WindowsChartCaptureAdapter:
             )
 
             if self._terminal_window_enumerator(self._terminal_path) != [terminal_window]:
-                raise ChartCaptureError("MetaTrader process or main-window identity changed before capture")
+                raise ChartCaptureError(
+                    "MetaTrader process or main-window identity changed before capture"
+                )
 
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
@@ -462,7 +466,9 @@ class WindowsChartCaptureAdapter:
                 application.process != terminal_window.process_id
                 or self._terminal_window_enumerator(self._terminal_path) != [terminal_window]
             ):
-                raise ChartCaptureError("MetaTrader process or main-window identity changed during capture")
+                raise ChartCaptureError(
+                    "MetaTrader process or main-window identity changed during capture"
+                )
             self._require_main_window_visible(main_window)
             _, current_identity = self._find_active_chart(main_window)
             current_rectangle = self._find_chart_workspace(main_window).rectangle()
