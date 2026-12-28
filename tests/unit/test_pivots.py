@@ -285,6 +285,15 @@ def test_plateau_without_enough_preceding_history_is_rejected() -> None:
     assert not any(event.kind == "high" and event.price == Decimal("12") for event in events)
 
 
+def test_equal_plateau_at_window_start_does_not_wrap_to_newest_bar() -> None:
+    detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=5)
+    events = []
+    for index, low in enumerate(("8", "9", "10")):
+        events.extend(detector.update(bar(index, "12", low)))
+    assert not any(event.kind == "high" and event.price == Decimal("12") for event in events)
+    assert detector.bars_seen == 3
+
+
 class _NoUTCOffset(tzinfo):
     def utcoffset(self, _dt: datetime | None) -> timedelta | None:
         return None
