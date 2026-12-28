@@ -347,7 +347,7 @@ def make_adapter(
         ]
         if not matching:
             return []
-        return [chart_capture_module._TerminalWindow(1234, matching[0].handle)]
+        return [chart_capture_module._TerminalWindow(1234, matching[0].handle, 0)]
 
     def application_factory(*, backend: str) -> FakeApplication:
         assert backend == "uia"
@@ -410,6 +410,42 @@ def test_terminal_window_enumerator_matches_exact_executable_path(
         chart_capture_module._TerminalWindow(1234, 101, 12340)
     ]
     assert closed == [1234 + 50000, 5678 + 50000]
+
+
+def test_terminal_window_enumerator_preserves_full_process_creation_timestamp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    creation_ticks = (1 << 48) + 0x12345678
+    install_process_discovery_apis(
+        monkeypatch,
+        windows={101: ("MetaQuotes::MetaTrader::5.00", 1234)},
+        executable_paths={1234: str(terminal)},
+        creation_times={1234: creation_ticks},
+    )
+
+    assert chart_capture_module._enumerate_terminal_windows(terminal) == [
+        chart_capture_module._TerminalWindow(1234, 101, creation_ticks)
+    ]
+
+
+def test_terminal_window_enumerator_rejects_zero_process_creation_timestamp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    install_process_discovery_apis(
+        monkeypatch,
+        windows={101: ("MetaQuotes::MetaTrader::5.00", 1234)},
+        executable_paths={1234: str(terminal)},
+        creation_times={1234: 0},
+    )
+
+    with pytest.raises(OSError, match="Invalid creation time"):
+        chart_capture_module._enumerate_terminal_windows(terminal)
 
 
 def test_terminal_window_enumerator_skips_null_and_unreadable_non_mt5_windows(
