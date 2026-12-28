@@ -112,6 +112,7 @@ class FakeApplication:
         self.connected_pid: int | None = None
         self.connected_timeout: float | None = None
         self.process = 0
+        self.process_override: int | None = None
         self.connect_error: Exception | None = None
         self.started_command: str | None = None
         self.started_timeout: float | None = None
@@ -119,7 +120,7 @@ class FakeApplication:
 
     def connect(self, *, pid: int, timeout: float) -> None:
         self.connected_pid = pid
-        self.process = pid
+        self.process = pid if self.process_override is None else self.process_override
         self.connected_timeout = timeout
         if self.connect_error is not None:
             raise self.connect_error
@@ -289,6 +290,7 @@ def make_adapter(
     dpi_awareness_probe: Callable[[], bool] | None = None,
     occlusion_probe: Callable[[int, ScreenRect], bool] | None = None,
     connect_error: Exception | None = None,
+    process_override: int | None = None,
     terminal_window_enumerator: Callable[[Path], list[object]] | None = None,
     timeout_seconds: float = 5.0,
 ) -> tuple[WindowsChartCaptureAdapter, FakeApplication, FakeScreen]:
@@ -311,6 +313,7 @@ def make_adapter(
         )
     application = FakeApplication(selected_main_windows)
     application.connect_error = connect_error
+    application.process_override = process_override
     capture_screen = screen or FakeScreen(screenshot, monitors)
     png_bytes = png if png is not None else _make_png(screenshot.size.width, screenshot.size.height)
 
@@ -518,6 +521,49 @@ def test_capture_chart_rejects_multiple_matching_terminal_processes(tmp_path: Pa
 
     assert application.connected_pid is None
     assert screen.region is None
+
+
+def test_capture_chart_rejects_unexpected_connected_process_id(tmp_path: Path) -> None:
+    adapter, application, screen = make_adapter(tmp_path, process_override=9876)
+
+    with pytest.raises(ChartCaptureError, match="unexpected process"):
+        adapter.capture_chart()
+
+    assert application.connected_pid == 1234
+    assert screen.region is None
+
+
+def test_capture_chart_rejects_main_window_handle_mismatch(tmp_path: Path) -> None:
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        terminal_window_enumerator=lambda _path: [
+            chart_capture_module._TerminalWindow(1234, 999)
+        ],
+    )
+
+    with pytest.raises(ChartCaptureError, match="main window changed during discovery"):
+        adapter.capture_chart()
+
+    assert screen.region is None
+
+
+def test_capture_chart_discards_image_when_connected_process_changes_during_capture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter, application, screen = make_adapter(tmp_path)
+    original_grab = screen.grab
+
+    def change_process_after_grab(region: FakeRegion) -> FakeScreenshot:
+        screenshot = original_grab(region)
+        application.process = 9876
+        return screenshot
+
+    monkeypatch.setattr(screen, "grab", change_process_after_grab)
+
+    with pytest.raises(ChartCaptureError, match="identity changed during capture"):
+        adapter.capture_chart()
+
+    assert screen.region == FakeRegion(0, 74, 1366, 360)
 
 
 def test_capture_chart_rejects_terminal_identity_change_before_capture(tmp_path: Path) -> None:
