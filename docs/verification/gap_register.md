@@ -4,11 +4,11 @@ This register separates verified foundation behavior from product capabilities t
 
 ## Baseline and status meanings
 
-- Candidate source commit: `0aaef4aaa5435f9bec9c6d9918e30fd9ab427697` on `upgrade/windows-chart-capture-mainline`; PR [#4](https://github.com/Mohammad8917/MetaTrader-53/pull/4) remains open and unmerged.
+- Latest verified source commit: `67143d93e4114a5230f22c43e55b5a8e6c242263` on `upgrade/windows-chart-capture-mainline`; PR [#4](https://github.com/Mohammad8917/MetaTrader-53/pull/4) remains open and unmerged. Subsequent commits in this documentation refresh do not change source code.
 - Main branch baseline remains `7b0b51a48e8ff3679e17dffe80da89b80e9808d4`; none of these candidate changes are on `main`.
-- Latest full Windows CI: [run 52186244030](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52186244030), successful on candidate source commit `0aaef4aaa5435f9bec9c6d9918e30fd9ab427697`, on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
-- Candidate test result: 224 passed on each Python version; 100.00% statement and branch coverage (764 statements, 302 branches, zero misses).
-- CodeQL [run 52186244029](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52186244029) succeeded on that same exact source commit.
+- Latest full Windows CI: [run 52302075330](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52302075330), successful on source commit `67143d93e4114a5230f22c43e55b5a8e6c242263`, on CPython 3.13.17, 3.14.11, and 3.15.3, plus security/build validation.
+- Candidate test result: 259 passed on each Python version; 100.00% statement and branch coverage (878 statements, 344 branches, zero misses).
+- CodeQL [run 52302075271](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52302075271) succeeded on that same exact source commit.
 - `PROVEN` means the exact stated test or workflow passed at the cited commit.
 - `IMPLEMENTED / NOT LIVE-VERIFIED` means code or a contract exists but real external behavior has not been demonstrated.
 - `NOT IMPLEMENTED` means product code is absent.
@@ -21,27 +21,28 @@ The 100% coverage result applies only to the exact candidate source and determin
 
 | ID | Area | Status | Evidence |
 |---|---|---|---|
-| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN for candidate commit | CI run 52185227199; all three matrix legs passed |
-| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN for candidate commit | CI run 52185227199; each matrix leg passed |
-| INF-003 | Statement and branch coverage for candidate source | PROVEN | CI run 52185227199; 100.00%, 764 statements and 302 branches per matrix leg |
-| INF-004 | pip-audit, Bandit, distribution build | PROVEN for candidate commit | CI run 52185227199; security/build job passed |
+| INF-001 | CPython 3.13/3.14/3.15 on Windows | PROVEN for candidate source commit | CI run 52302075330; all three matrix legs passed |
+| INF-002 | Locked dependency installation, Ruff, strict mypy, import boundaries | PROVEN for candidate source commit | CI run 52302075330; each matrix leg passed |
+| INF-003 | Statement and branch coverage for candidate source | PROVEN | CI run 52302075330; 100.00%, 878 statements and 344 branches per matrix leg |
+| INF-004 | pip-audit, Bandit, distribution build | PROVEN for candidate source commit | CI run 52302075330; security/build job passed |
 | DOM-001 | Terminal/broker/instrument domain invariants | PROVEN for current model | Unit tests and 100% coverage; connection state is tri-state; disconnected/unknown cannot claim account data or instruments; precision can remain unknown |
 | MAP-001 | Pure mapping of already-extracted MT5 metadata into domain models | PROVEN with deterministic fixtures only | `metadata_mapper.py`, 100% coverage, tests for exact symbol identity, currencies, precision, missing data and sensitive-field exclusion |
 | PORT-001 | Terminal observation port has only read methods | PROVEN at contract level | `tests/unit/test_terminal_observation.py` |
 | PORT-002 | Chart interaction port exposes only bounded chart actions | PROVEN at contract level | `tests/unit/test_terminal_observation.py` and `test_chart_interaction.py` |
-| GUI-001 | pywinauto, MSS, NumPy, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52186244030; actual `mss.tools.to_png` output is also decoded in a unit test; no live MT5 capture is implied |
+| GUI-001 | pywinauto, MSS, NumPy, OpenCV headless install/import on all supported Python versions | PROVEN for installation/import only | CI run 52302075330; actual `mss.tools.to_png` output is also decoded in a unit test; no live MT5 capture is implied |
 
 ## Terminal and broker discovery
 
 | ID | Required capability | Status | Required proof before acceptance |
 |---|---|---|---|
-| TERM-001 | Identify the already-running MT5 process, executable path, product/build, and exact window | NOT IMPLEMENTED | Windows integration test against a real terminal; reject similarly named unrelated processes and multiple-terminal ambiguity |
+| TERM-001 | Identify the MT5 process, executable path, process instance and main window | IMPLEMENTED / NOT LIVE-VERIFIED; product/build identification remains open | The adapter matches the exact normalized executable path and records PID, HWND and 64-bit process creation time; it connects UIA by PID and revalidates identity before/after capture. Fake-based Windows CI proves deterministic logic only. Live MT5 process/build and stable chart-selector acceptance remain open. |
 | TERM-002 | Read connected state, broker company, trade server, and account currency | MAPPING ONLY / NOT LIVE-VERIFIED | Connect approved read-only adapter to the real terminal; compare each field with terminal/account UI; test disconnected, missing, and ambiguous account states |
 | TERM-003 | Enumerate the complete broker symbol catalogue and inspect exact symbol specifications | MAPPING ONLY / NOT LIVE-VERIFIED | Compare API catalogue count/names with terminal; include hidden/custom/non-FX symbols, suffixes, prefixes, disabled symbols, and incomplete metadata |
 | TERM-004 | Preserve base/profit/margin/quote currency distinctions and unknown precision | DOMAIN + MAPPER PROVEN, SOURCE NOT LIVE-VERIFIED | Verify real API payload mapping; never infer quote currency from profit currency or symbol text; keep missing digits/point/tick/contract values unknown |
 | TERM-005 | Capture trading-session schedules and broker timezone semantics | BLOCKED / RESEARCH REQUIRED | Verify whether the chosen read API exposes schedules, not merely session activity counters; otherwise do not compute session-boundary levels from guesses |
 | TERM-006 | Freshness, provenance, reconnect and terminal-switch handling | NOT IMPLEMENTED | Timestamped snapshots; stale-data, terminal-switch, reconnection, and identity-change tests |
 | TERM-007 | Official MetaTrader5 Python API compatibility | DEFERRED SIDECAR CANDIDATE | PyPI 5.0.6231 is MIT; published Windows wheels are CPython 3.13/3.14, not 3.15, and have no PyPI provenance attestation. A separately locked Python 3.14 sidecar needs IPC isolation, method allowlist, dependency/security review, and live MT5 acceptance. |
+| TERM-008 | Launch MT5 when absent; restore, resize and reposition the verified terminal window | NOT IMPLEMENTED | Add a separate lifecycle/window-placement owner; require exact executable/process identity, bounded startup deadline, verified restored state and read-back geometry. Do not mix these mutations into the read-only capture adapter. Test already-running, closed, minimized, multiple-instance, launch failure and monitor/DPI cases. |
 
 ### API-specific non-inference constraints
 
@@ -60,6 +61,7 @@ The official Python API documents `terminal_info()`, `account_info()`, `symbols_
 | CHART-007 | Detect top-level and UIA child overlays intersecting the captured Workspace | IMPLEMENTED / NOT LIVE-VERIFIED | Win32 Z-order traversal checks topmost and non-topmost bands, visible state, DWM cloaking and extended-frame bounds; UIA Window/Dialog/Menu/ToolTip overlays are checked before and after capture. Verify against real MT5 with topmost windows, owned dialogs, tooltips, menus, hidden/cloaked windows, and multi-monitor/DPI conditions; bounding-rectangle checks are conservative and not pixel-perfect |
 | CHART-008 | Identify plot-area bounds inside a Workspace capture | NOT IMPLEMENTED | Define an independent plot-area detector using stable UIA semantics or validated image geometry; test multiple MT5 themes, toolbars, chart tabs, side panels, axis labels, and resize/DPI changes. Never treat Workspace bounds as plot-area bounds |
 | CHART-009 | Verify a stable semantic selector for the MT5 chart control | NOT LIVE-VERIFIED | The current selector relies on visible UIA Window controls and chart-title parsing. Inspect real MT5 UIA trees across supported builds/locales and establish stable AutomationId/ClassName/control-type evidence; reject unsupported or ambiguous layouts instead of treating title parsing as production identity proof |
+| CHART-010 | Hide One-Click Trading BUY/SELL panel only during screenshot capture, then restore its prior state | NOT IMPLEMENTED / NATIVE API VERIFIED | MQL5 exposes `CHART_SHOW_ONE_CLICK` through `ChartGetInteger`/`ChartSetInteger`; changes are asynchronous, so redraw and read-back verification are required. Capture the original state, hide, verify hidden, capture, restore the exact original state, and verify restoration. Keep terminal-wide and per-program automated trading disabled; no trade API may exist in the helper. Fail closed if hide/restore cannot be proven. |
 
 ## Chart geometry and drawing
 
