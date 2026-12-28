@@ -1,9 +1,11 @@
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
+from types import SimpleNamespace
 from decimal import Decimal
 
 import pytest
 
+from metatrader.domain.analysis import pivots as pivots_module
 from metatrader.domain.analysis.pivots import (
     ConfirmedPivot,
     ConfirmedPivotDetector,
@@ -281,3 +283,177 @@ def test_plateau_without_enough_preceding_history_is_rejected() -> None:
     for item in (bar(0, "12", "8"), bar(1, "12", "9"), bar(2, "10", "10")):
         events.extend(detector.update(item))
     assert not any(event.kind == "high" and event.price == Decimal("12") for event in events)
+
+
+class _NoUTCOffset(tzinfo):
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+
+def test_ohlc_bar_rejects_timezone_without_utc_offset() -> None:
+    invalid_timestamp = datetime(2026, 1, 1, tzinfo=_NoUTCOffset())
+    with pytest.raises(ValueError, match="timezone-aware"):
+        OHLCBar(
+            invalid_timestamp,
+            Decimal("10"),
+            Decimal("12"),
+            Decimal("8"),
+            Decimal("10"),
+            True,
+        )
+
+
+@pytest.mark.parametrize("field", ["timestamp", "confirmation_timestamp"])
+def test_confirmed_pivot_rejects_timezone_without_utc_offset(field: str) -> None:
+    invalid_timestamp = datetime(2026, 1, 1, tzinfo=_NoUTCOffset())
+    valid = {
+        "kind": "high",
+        "timestamp": BASE,
+        "price": Decimal("12"),
+        "confirmation_timestamp": BASE + timedelta(minutes=1),
+        "pivot_index": 0,
+        "confirmation_index": 1,
+    }
+    with pytest.raises(ValueError, match="timezone-aware"):
+        ConfirmedPivot(**(valid | {field: invalid_timestamp}))  # type: ignore[arg-type]
+
+
+def test_detector_accepts_window_equal_to_platform_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pivots_module, "sys", SimpleNamespace(maxsize=4))
+    detector = ConfirmedPivotDetector(2, 1)
+    assert detector._window.maxlen == 4
+
+
+def test_detector_window_has_exact_bounded_capacity() -> None:
+    detector = ConfirmedPivotDetector(2, 1, allowed_equal_bars=2)
+    expected_capacity = 2 + 1 + 2 + 1
+    assert detector._window.maxlen == expected_capacity
+
+
+def test_equal_bar_before_preceding_window_does_not_reject_pivot() -> None:
+    detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=1)
+    bars = (
+        bar(0, "20", "8"),
+        bar(1, "10", "9"),
+        bar(2, "20", "7"),
+        bar(3, "11", "8"),
+    )
+    events = tuple(event for item in bars for event in detector.update(item))
+    assert any(
+        event.kind == "high"
+        and event.price == Decimal("20")
+        and event.pivot_index == 2
+        for event in events
+    )
+
+
+def test_bars_older_than_preceding_window_do_not_affect_pivot() -> None:
+    detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=1)
+    bars = (
+        bar(0, "21", "8"),
+        bar(1, "10", "9"),
+        bar(2, "20", "7"),
+        bar(3, "11", "8"),
+    )
+    events = tuple(event for item in bars for event in detector.update(item))
+    assert any(
+        event.kind == "high"
+        and event.price == Decimal("20")
+        and event.pivot_index == 2
+        for event in events
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "preceding", "following", "bars", "pivot_index"),
+    [
+        (
+            "high",
+            2,
+            1,
+            (bar(0, "20", "5"), bar(1, "10", "6"), bar(2, "20", "7"), bar(3, "11", "8")),
+            2,
+        ),
+        (
+            "high",
+            1,
+            2,
+            (bar(0, "10", "8"), bar(1, "20", "7"), bar(2, "11", "8"), bar(3, "20", "9")),
+            1,
+        ),
+        (
+            "low",
+            2,
+            1,
+            (bar(0, "30", "5"), bar(1, "31", "10"), bar(2, "32", "5"), bar(3, "33", "9")),
+            2,
+        ),
+        (
+            "low",
+            1,
+            2,
+            (bar(0, "30", "10"), bar(1, "31", "5"), bar(2, "32", "9"), bar(3, "33", "5")),
+            1,
+        ),
+    ],
+)
+def test_equal_prices_anywhere_in_comparison_windows_reject_pivots(
+    kind: str,
+    preceding: int,
+    following: int,
+    bars: tuple[OHLCBar, ...],
+    pivot_index: int,
+) -> None:
+    detector = ConfirmedPivotDetector(preceding, following)
+    events = tuple(event for item in bars for event in detector.update(item))
+    assert not any(
+        event.kind == kind and event.pivot_index == pivot_index for event in events
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "bars", "expected_price"),
+    [
+        (
+            "high",
+            (
+                bar(0, "10", "5"),
+                bar(1, "12", "6"),
+                bar(2, "12", "7"),
+                bar(3, "12", "8"),
+                bar(4, "11", "9"),
+            ),
+            Decimal("12"),
+        ),
+        (
+            "low",
+            (
+                bar(0, "30", "10"),
+                bar(1, "31", "8"),
+                bar(2, "32", "8"),
+                bar(3, "33", "8"),
+                bar(4, "34", "9"),
+            ),
+            Decimal("8"),
+        ),
+    ],
+)
+def test_plateau_midpoint_for_three_equal_bars(
+    kind: str,
+    bars: tuple[OHLCBar, ...],
+    expected_price: Decimal,
+) -> None:
+    detector = ConfirmedPivotDetector(1, 1, allowed_equal_bars=2)
+    events = tuple(event for item in bars for event in detector.update(item))
+    pivots = [
+        event
+        for event in events
+        if event.kind == kind and event.price == expected_price
+    ]
+    assert len(pivots) == 1
+    assert pivots[0].pivot_index == 2
+    assert pivots[0].confirmation_index == 4
+
