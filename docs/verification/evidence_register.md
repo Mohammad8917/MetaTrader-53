@@ -4,13 +4,13 @@ Record each verification item with a stable identifier, requirement reference, e
 
 ## Current Windows chart-capture candidate (PR #4; not merged)
 
-- Exact source commit tested: `0aaef4aaa5435f9bec9c6d9918e30fd9ab427697` on `upgrade/windows-chart-capture-mainline`.
+- Exact source commit tested: `67143d93e4114a5230f22c43e55b5a8e6c242263` on `upgrade/windows-chart-capture-mainline`.
 - Pull request [#4](https://github.com/Mohammad8917/MetaTrader-53/pull/4) remains open and unmerged. The main branch remains at `7b0b51a48e8ff3679e17dffe80da89b80e9808d4`; no candidate code has been integrated into main.
-- Windows CI run [52186244030](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52186244030) succeeded on the exact source commit; all four jobs passed: Windows CPython 3.13, 3.14, 3.15, and security/build validation.
+- Windows CI run [52302075330](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52302075330) succeeded on the exact source commit; all four jobs passed: Windows CPython 3.13, 3.14, 3.15, and security/build validation.
 - Exact interpreters: CPython 3.13.17, 3.14.11, and 3.15.3 on Windows.
-- Each Python matrix leg passed Ruff format/lint, strict mypy, import-linter, and all 224 tests. Each leg reported 764 executable statements and 302 branches, zero misses, 100.00% statement and branch coverage.
+- Each Python matrix leg passed Ruff format/lint, strict mypy, import-linter, and all 259 tests. Each leg reported 878 executable statements and 344 branches, zero misses, 100.00% statement and branch coverage.
 - Security/build validation passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, and distribution build succeeded.
-- CodeQL run [52186244029](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52186244029) succeeded on the exact source commit. This evidence-register refresh is a documentation-only follow-up; no source files changed.
+- CodeQL run [52302075271](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52302075271) succeeded on the exact same source commit.
 - The adapter now fails closed on multiple visible chart identities; it connects only to an already-running terminal and does not launch, maximize, restore, or focus it. It requires Per-Monitor V2 DPI awareness and a Workspace rectangle contained in one physical monitor.
 - Capture identity and Workspace geometry are revalidated after MSS capture. PNG validation checks IHDR, chunk ordering/CRC, contiguous IDAT, IEND, OpenCV decode, decoded dimensions, and three-channel shape. A test exercises the actual pinned `mss.tools.to_png` output. NumPy is directly pinned because the adapter uses `numpy.frombuffer` as the in-memory OpenCV buffer bridge.
 - A process-local non-blocking lock serializes capture transactions across adapter instances; concurrent calls fail closed. Main-window visibility/minimized state is rechecked immediately before and after MSS, and `captured_at` is recorded immediately after MSS returns.
@@ -86,12 +86,20 @@ Record each verification item with a stable identifier, requirement reference, e
 
 Do not mark any unrun real-terminal, chart-interaction, OCR, drawing, or analysis acceptance test as passed.
 
-## Process-instance identity hardening (current PR #4 head; verification pending)
+## Process-instance identity hardening (verified on current PR #4 head)
 
-- Current candidate source commit: `e01fa1053df9b75a53f77a6951be4e290110b534` on `upgrade/windows-chart-capture-mainline`; PR #4 remains open and unmerged.
+- Process-instance identity hardening was introduced in `e01fa1053df9b75a53f77a6951be4e290110b534`; the fully verified current candidate head is `67143d93e4114a5230f22c43e55b5a8e6c242263`. PR #4 remains open and unmerged.
 - Terminal-window identity now contains the exact normalized executable path match, PID, HWND, and the 64-bit process creation FILETIME obtained with GetProcessTimes while the process handle is open.
 - pywinauto connects by the selected PID, not by path-based process discovery. The adapter verifies the connected PID and main-window HWND, then re-enumerates the complete identity before and after screenshot capture.
 - This rejects a process restart that reuses the same PID and HWND but has a different creation timestamp. Multiple matching MT5 main windows and process-inspection failures fail closed.
 - Added deterministic tests for process-creation-time API failure, zero timestamps, preservation of high 64-bit timestamp bits, and PID/HWND reuse after a process restart. These are fake-based tests, not live Windows process acceptance.
-- The previous CI run on `6b819574d369164568f8cd1f485b51334e8ec77f` succeeded before this process-creation-time change. The GitHub status and workflow-run APIs currently return no CI or CodeQL result for `e01fa1053df9b75a53f77a6951be4e290110b534`; therefore the new code and tests are **not yet CI-verified**.
+- Current CI run [52302075330](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52302075330) and CodeQL run [52302075271](https://github.com/Mohammad8917/MetaTrader-53/actions/runs/52302075271) both succeeded on head `67143d93e4114a5230f22c43e55b5a8e6c242263`. All three Windows Python matrix legs passed 259 tests each with 100.00% statement and branch coverage (878 statements, 344 branches).
 - No live MT5 screenshot correspondence, UIA selector stability, or production acceptance is established by this change.
+
+
+## Pivot plateau boundary regression (verified on current PR #4 head)
+
+- A confirmed boundary defect was found in `ConfirmedPivotDetector._find_confirmed_pivot`: when an equal-price plateau reached the beginning of the available window, the backward scan could continue through negative tuple indices and wrap to newer observations, eventually raising `IndexError` or comparing the wrong bars.
+- The scan now stops at offset zero before reading a preceding element. A regression test uses a three-bar initial window, equal highs, and an allowance larger than the available history; it proves the detector rejects the unconfirmed candidate without wrapping or raising.
+- The regression is included in exact head `67143d93e4114a5230f22c43e55b5a8e6c242263`; all 259 tests pass on CPython 3.13.17, 3.14.11, and 3.15.3 with 100.00% statement and branch coverage.
+- This is deterministic domain-test evidence only; it does not prove trading-signal quality or live-market performance.
