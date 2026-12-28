@@ -21,6 +21,14 @@ If any check fails, cancel the action and request a fresh observation. Never sen
 ## Chart observation and navigation
 
 - Capture the single-chart Workspace locally before analysis and after every state-changing action. The capture scope is explicitly `workspace`; do not assume the Workspace rectangle is the plot-only region. Plot-area bounds must be identified and calibrated independently before price/time mapping.
+
+### One-Click Trading panel during screenshots
+
+- Before each screenshot, observe and retain the chart's current One-Click Trading panel state. If BUY/SELL is visible, hide the panel only for the capture transaction; do not change the user's persistent template or preference.
+- Verify that the panel is hidden before acquiring pixels. After capture, restore the exact prior state and verify it again. If hiding or restoration cannot be confirmed, discard the image and report capture failure rather than returning an altered or ambiguous frame.
+- The native MQL5 chart property is `CHART_SHOW_ONE_CLICK`, readable with `ChartGetInteger` and writable with `ChartSetInteger`. Because chart-property changes are queued asynchronously, call `ChartRedraw` and read the property back before capture and after restoration. See the [MQL5 chart-property reference](https://www.mql5.com/en/docs/constants/chartconstants/ENUM_CHART_PROPERTY) and [ChartSetInteger reference](https://www.mql5.com/en/docs/chart_operations/chartsetinteger).
+- Any future MQL5 helper must contain no order/position/account-mutation calls. Keep terminal-wide AutoTrading and the helper's per-program trade permission disabled. MQL5 documents that disabling terminal AutoTrading blocks trade requests while the Expert Advisor continues processing events; this is a safety precondition, not permission to enable automated trading. See [MQL5 trade permissions](https://www.mql5.com/en/docs/runtime/tradepermission) and [client terminal events](https://www.mql5.com/en/docs/runtime/event_fire).
+- This capability is required but not yet implemented or live-verified. Do not use a mouse click or keyboard shortcut as an unverified substitute.
 - Navigate symbols and timeframes through the visible terminal controls. The required initial timeframe set includes M1, M5, M15, M30, H1, H4, D1, W1, and MN1 when the broker/terminal provides them.
 - Use top-down analysis: higher timeframes establish major regime and structure; intermediate timeframes establish active zones; lower timeframes refine timing only when context agrees.
 - Preserve broker-server time and the visible chart's time axis semantics. Never treat missing bars, weekends, sessions, or chart gaps as equally spaced elapsed time.
