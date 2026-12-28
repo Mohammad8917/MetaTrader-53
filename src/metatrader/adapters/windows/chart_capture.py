@@ -244,13 +244,9 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
                         f"Could not read creation time for MT5 process {process_id.value}"
                     )
                     return False
-                creation_ticks = (
-                    creation_time.high_date_time << 32
-                ) | creation_time.low_date_time
+                creation_ticks = (creation_time.high_date_time << 32) | creation_time.low_date_time
                 if creation_ticks == 0:
-                    failures.append(
-                        f"Invalid creation time for MT5 process {process_id.value}"
-                    )
+                    failures.append(f"Invalid creation time for MT5 process {process_id.value}")
                     return False
                 matches.append(_TerminalWindow(process_id.value, handle, creation_ticks))
         finally:

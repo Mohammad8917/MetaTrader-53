@@ -241,11 +241,7 @@ def install_process_discovery_apis(
         if not query_process_times_ok:
             return False
         process_id = process_handle - 50000
-        ticks = (
-            creation_times[process_id]
-            if creation_times is not None
-            else process_id * 10
-        )
+        ticks = creation_times[process_id] if creation_times is not None else process_id * 10
         creation_time._obj.low_date_time = ticks & 0xFFFFFFFF
         creation_time._obj.high_date_time = ticks >> 32
         return True
@@ -595,7 +591,9 @@ def test_capture_chart_rejects_unexpected_connected_process_id(tmp_path: Path) -
 def test_capture_chart_rejects_main_window_handle_mismatch(tmp_path: Path) -> None:
     adapter, _, screen = make_adapter(
         tmp_path,
-        terminal_window_enumerator=lambda _path: [chart_capture_module._TerminalWindow(1234, 999, 0)],
+        terminal_window_enumerator=lambda _path: [
+            chart_capture_module._TerminalWindow(1234, 999, 0)
+        ],
     )
 
     with pytest.raises(ChartCaptureError, match="main window changed during discovery"):
