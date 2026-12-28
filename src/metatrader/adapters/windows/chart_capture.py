@@ -24,6 +24,7 @@ from metatrader.application.ports.chart_interaction import ChartCapture, ScreenR
 
 _MAIN_WINDOW_CLASS = "MetaQuotes::MetaTrader::5.00"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _CAPTURE_LOCK = Lock()
 
 
@@ -175,7 +176,7 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
     close_handle.argtypes = [ctypes.c_void_p]
     close_handle.restype = ctypes.c_bool
 
-    expected_path = ntpath.normcase(ntpath.normpath(str(terminal_path.resolve(strict=True))))
+    expected_path = ntpath.normcase(ntpath.normpath(ntpath.abspath(str(terminal_path))))
     matches: list[_TerminalWindow] = []
     failures: list[str] = []
 
@@ -198,7 +199,9 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
             failures.append("Could not identify the process owning an MT5 main window")
             return False
 
-        process_handle = open_process(0x1000, False, process_id.value)
+        process_handle = open_process(
+            _PROCESS_QUERY_LIMITED_INFORMATION, False, process_id.value
+        )
         if not process_handle:
             failures.append(f"Could not inspect MT5 process {process_id.value}")
             return False
@@ -209,13 +212,16 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
             if not query_image_path(
                 process_handle, 0, image_path, ctypes.byref(path_length)
             ):
-                failures.append(f"Could not read executable path for MT5 process {process_id.value}")
+                failures.append(
+                    f"Could not read executable path for MT5 process {process_id.value}"
+                )
                 return False
             actual_path = ntpath.normcase(ntpath.normpath(image_path.value))
             if actual_path == expected_path:
                 matches.append(_TerminalWindow(process_id.value, handle))
         finally:
-            close_handle(process_handle)
+            if not close_handle(process_handle):
+                failures.append(f"Could not close process handle for MT5 process {process_id.value}")
         return True
 
     callback = callback_type(inspect_window)
@@ -421,7 +427,9 @@ class WindowsChartCaptureAdapter:
                 raise ChartCaptureError("UI Automation connected to an unexpected process")
             main_window = self._wait_for_main_window(application)
             if main_window.handle != terminal_window.handle:
-                raise ChartCaptureError("The connected process main window changed during discovery")
+                raise ChartCaptureError(
+                    "The connected process main window changed during discovery"
+                )
             chart_window, identity = self._find_active_chart(main_window)
             workspace = self._find_chart_workspace(main_window)
             rectangle = workspace.rectangle()
@@ -433,7 +441,9 @@ class WindowsChartCaptureAdapter:
             )
 
             if self._terminal_window_enumerator(self._terminal_path) != [terminal_window]:
-                raise ChartCaptureError("MetaTrader process or main-window identity changed before capture")
+                raise ChartCaptureError(
+                    "MetaTrader process or main-window identity changed before capture"
+                )
 
             with self._screen_factory() as screen:
                 self._validate_viewport_on_single_monitor(viewport, screen.monitors)
@@ -466,7 +476,9 @@ class WindowsChartCaptureAdapter:
                 application.process != terminal_window.process_id
                 or self._terminal_window_enumerator(self._terminal_path) != [terminal_window]
             ):
-                raise ChartCaptureError("MetaTrader process or main-window identity changed during capture")
+                raise ChartCaptureError(
+                    "MetaTrader process or main-window identity changed during capture"
+                )
             self._require_main_window_visible(main_window)
             _, current_identity = self._find_active_chart(main_window)
             current_rectangle = self._find_chart_workspace(main_window).rectangle()

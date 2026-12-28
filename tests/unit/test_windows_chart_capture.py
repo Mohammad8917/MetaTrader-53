@@ -170,6 +170,90 @@ class FakeUser32:
         self.AreDpiAwarenessContextsEqual = FakeWin32Function(contexts_equal)
 
 
+class FakeNativeCallable:
+    def __init__(self, function: Callable[..., object]) -> None:
+        self.function = function
+        self.argtypes: object = ()
+        self.restype: object = object
+
+    def __call__(self, *arguments: object) -> object:
+        return self.function(*arguments)
+
+
+def install_process_discovery_apis(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    windows: dict[int, tuple[str, int]],
+    executable_paths: dict[int, str],
+    open_process_ok: bool = True,
+    query_path_ok: bool = True,
+    enum_windows_ok: bool = True,
+    close_handle_ok: bool = True,
+    thread_id: int = 1,
+    class_name_ok: bool = True,
+    reported_process_id: int | None = None,
+) -> list[int]:
+    closed_handles: list[int] = []
+
+    def enum_windows(callback: Callable[[int, int], bool], _parameter: int) -> bool:
+        for handle in windows:
+            if not callback(handle, 0):
+                return False
+        return enum_windows_ok
+
+    def get_class_name(
+        raw_handle: object, buffer: object, _buffer_length: int
+    ) -> int:
+        if not class_name_ok:
+            return 0
+        handle = raw_handle.value if isinstance(raw_handle, ctypes.c_void_p) else raw_handle
+        class_name = windows[int(handle)][0]
+        if not class_name:
+            return 0
+        buffer.value = class_name
+        return len(class_name)
+
+    def get_window_thread_process_id(raw_handle: object, process_id: object) -> int:
+        handle = raw_handle.value if isinstance(raw_handle, ctypes.c_void_p) else raw_handle
+        process_id._obj.value = (
+            windows[int(handle)][1]
+            if reported_process_id is None
+            else reported_process_id
+        )
+        return thread_id
+
+    def open_process(_access: int, _inherit: bool, process_id: int) -> int | None:
+        return process_id + 50000 if open_process_ok else None
+
+    def query_image_path(
+        process_handle: int, _flags: int, buffer: object, _length: object
+    ) -> bool:
+        if not query_path_ok:
+            return False
+        buffer.value = executable_paths[process_handle - 50000]
+        return True
+
+    def close_handle(process_handle: int) -> bool:
+        closed_handles.append(process_handle)
+        return close_handle_ok
+
+    user32 = type("FakeProcessUser32", (), {})()
+    user32.EnumWindows = FakeNativeCallable(enum_windows)
+    user32.GetClassNameW = FakeNativeCallable(get_class_name)
+    user32.GetWindowThreadProcessId = FakeNativeCallable(get_window_thread_process_id)
+    kernel32 = type("FakeProcessKernel32", (), {})()
+    kernel32.OpenProcess = FakeNativeCallable(open_process)
+    kernel32.QueryFullProcessImageNameW = FakeNativeCallable(query_image_path)
+    kernel32.CloseHandle = FakeNativeCallable(close_handle)
+    libraries = {"user32": user32, "kernel32": kernel32}
+    monkeypatch.setattr(
+        chart_capture_module.ctypes,
+        "WinDLL",
+        lambda name, **_kwargs: libraries[name],
+    )
+    return closed_handles
+
+
 class FakeScreen:
     def __init__(
         self,
@@ -279,6 +363,102 @@ def make_adapter(
         ),
     )
     return adapter, application, capture_screen
+
+
+def test_terminal_window_enumerator_matches_exact_executable_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    other = tmp_path / "terminal64.exe.backup"
+    closed = install_process_discovery_apis(
+        monkeypatch,
+        windows={
+            101: ("MetaQuotes::MetaTrader::5.00", 1234),
+            202: ("MetaQuotes::MetaTrader::5.00", 5678),
+            303: ("OtherWindow", 9999),
+        },
+        executable_paths={
+            1234: str(terminal),
+            5678: str(other),
+        },
+    )
+
+    assert chart_capture_module._enumerate_terminal_windows(terminal) == [
+        chart_capture_module._TerminalWindow(1234, 101)
+    ]
+    assert closed == [1234 + 50000, 5678 + 50000]
+
+
+def test_terminal_window_enumerator_skips_null_and_unreadable_non_mt5_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    install_process_discovery_apis(
+        monkeypatch,
+        windows={0: ("", 0), 303: ("OtherWindow", 9999), 404: ("", 1111)},
+        executable_paths={},
+    )
+
+    assert chart_capture_module._enumerate_terminal_windows(terminal) == []
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"thread_id": 0}, "Could not identify the process"),
+        ({"reported_process_id": 0}, "Could not identify the process"),
+        ({"open_process_ok": False}, "Could not inspect MT5 process"),
+        ({"query_path_ok": False}, "Could not read executable path"),
+        ({"close_handle_ok": False}, "Could not close process handle"),
+    ],
+)
+def test_terminal_window_enumerator_fails_closed_on_process_inspection_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    overrides: dict[str, object],
+    message: str,
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    options: dict[str, object] = {
+        "windows": {101: ("MetaQuotes::MetaTrader::5.00", 1234)},
+        "executable_paths": {1234: str(terminal)},
+    }
+    options.update(overrides)
+    install_process_discovery_apis(monkeypatch, **options)  # type: ignore[arg-type]
+
+    with pytest.raises(OSError, match=message):
+        chart_capture_module._enumerate_terminal_windows(terminal)
+
+
+def test_terminal_window_enumerator_reports_enumwindows_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    install_process_discovery_apis(
+        monkeypatch,
+        windows={},
+        executable_paths={},
+        enum_windows_ok=False,
+    )
+    monkeypatch.setattr(chart_capture_module.ctypes, "get_last_error", lambda: 5)
+
+    with pytest.raises(OSError, match="EnumWindows failed"):
+        chart_capture_module._enumerate_terminal_windows(terminal)
+
+
+def test_terminal_window_enumerator_is_windows_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = tmp_path / "terminal64.exe"
+    terminal.touch()
+    monkeypatch.setattr(chart_capture_module.sys, "platform", "linux")
+
+    with pytest.raises(OSError, match="only on Windows"):
+        chart_capture_module._enumerate_terminal_windows(terminal)
 
 
 def test_capture_chart_rejects_multiple_matching_terminal_processes(tmp_path: Path) -> None:
