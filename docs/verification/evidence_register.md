@@ -85,3 +85,13 @@ Record each verification item with a stable identifier, requirement reference, e
 - 100% branch coverage is now actively enforced for current code. It must remain enforced as product code is added; no coverage result may be generalized beyond the exact tested commit and source scope.
 
 Do not mark any unrun real-terminal, chart-interaction, OCR, drawing, or analysis acceptance test as passed.
+
+## Process-instance identity hardening (current PR #4 head; verification pending)
+
+- Current candidate source commit: `e01fa1053df9b75a53f77a6951be4e290110b534` on `upgrade/windows-chart-capture-mainline`; PR #4 remains open and unmerged.
+- Terminal-window identity now contains the exact normalized executable path match, PID, HWND, and the 64-bit process creation FILETIME obtained with GetProcessTimes while the process handle is open.
+- pywinauto connects by the selected PID, not by path-based process discovery. The adapter verifies the connected PID and main-window HWND, then re-enumerates the complete identity before and after screenshot capture.
+- This rejects a process restart that reuses the same PID and HWND but has a different creation timestamp. Multiple matching MT5 main windows and process-inspection failures fail closed.
+- Added deterministic tests for process-creation-time API failure, zero timestamps, preservation of high 64-bit timestamp bits, and PID/HWND reuse after a process restart. These are fake-based tests, not live Windows process acceptance.
+- The previous CI run on `6b819574d369164568f8cd1f485b51334e8ec77f` succeeded before this process-creation-time change. The GitHub status and workflow-run APIs currently return no CI or CodeQL result for `e01fa1053df9b75a53f77a6951be4e290110b534`; therefore the new code and tests are **not yet CI-verified**.
+- No live MT5 screenshot correspondence, UIA selector stability, or production acceptance is established by this change.
