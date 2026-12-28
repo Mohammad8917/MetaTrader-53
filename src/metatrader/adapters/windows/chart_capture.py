@@ -409,13 +409,7 @@ class WindowsChartCaptureAdapter:
             )
 
         try:
-            terminal_windows = self._terminal_window_enumerator(self._terminal_path)
-            if len(terminal_windows) != 1:
-                raise ChartCaptureError(
-                    "Expected exactly one MT5 main window for the configured executable; "
-                    f"found {len(terminal_windows)}"
-                )
-            terminal_window = terminal_windows[0]
+            terminal_window = self._wait_for_terminal_window()
 
             application = self._application_factory(backend="uia")
             application.connect(pid=terminal_window.process_id, timeout=self._timeout_seconds)
@@ -569,6 +563,25 @@ class WindowsChartCaptureAdapter:
             raise ChartCaptureError(
                 "Workspace rectangle must be fully contained in exactly one physical monitor"
             )
+
+
+    def _wait_for_terminal_window(self) -> _TerminalWindow:
+        deadline = time.monotonic() + self._timeout_seconds
+        while True:
+            matches = self._terminal_window_enumerator(self._terminal_path)
+            if len(matches) == 1:
+                return matches[0]
+            if len(matches) > 1:
+                raise ChartCaptureError(
+                    "Expected exactly one MT5 main window for the configured executable; "
+                    f"found {len(matches)}"
+                )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ChartCaptureError(
+                    "Timed out waiting for an MT5 main window matching the configured executable"
+                )
+            time.sleep(min(0.1, remaining))
 
     def _wait_for_main_window(self, application: _Application) -> _Window:
         deadline = time.monotonic() + self._timeout_seconds

@@ -472,6 +472,36 @@ def test_terminal_window_enumerator_is_windows_only(
         chart_capture_module._enumerate_terminal_windows(terminal)
 
 
+def test_capture_chart_waits_for_matching_terminal_window_to_appear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selected = chart_capture_module._TerminalWindow(1234, 101)
+    calls = 0
+    clock = [0.0]
+
+    def enumerate_windows(_: Path) -> list[object]:
+        nonlocal calls
+        calls += 1
+        return [] if calls == 1 else [selected]
+
+    monkeypatch.setattr(chart_capture_module.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        chart_capture_module.time,
+        "sleep",
+        lambda duration: clock.__setitem__(0, clock[0] + duration),
+    )
+    adapter, application, _ = make_adapter(
+        tmp_path,
+        terminal_window_enumerator=enumerate_windows,
+    )
+
+    capture = adapter.capture_chart()
+
+    assert capture.symbol == "XAUUSD."
+    assert application.connected_pid == 1234
+    assert calls >= 4
+
+
 def test_capture_chart_rejects_multiple_matching_terminal_processes(tmp_path: Path) -> None:
     windows = [
         chart_capture_module._TerminalWindow(1234, 101),
@@ -916,10 +946,13 @@ def test_capture_chart_rejects_multiple_charts_even_when_one_is_focused(
 @pytest.mark.parametrize(
     ("main_windows", "expected_message"),
     [
-        ([], "Expected exactly one MT5 main window for the configured executable; found 0"),
+        (
+            [],
+            "Timed out waiting for an MT5 main window matching the configured executable",
+        ),
         (
             [FakeWindow()],
-            "Expected exactly one MT5 main window for the configured executable; found 0",
+            "Timed out waiting for an MT5 main window matching the configured executable",
         ),
         (
             [
