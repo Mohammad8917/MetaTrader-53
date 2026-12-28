@@ -446,4 +446,3 @@ def test_plateau_midpoint_for_three_equal_bars(
     assert len(pivots) == 1
     assert pivots[0].pivot_index == 2
     assert pivots[0].confirmation_index == 4
-
