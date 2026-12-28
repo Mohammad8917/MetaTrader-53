@@ -191,6 +191,8 @@ def install_process_discovery_apis(
     query_path_ok: bool = True,
     enum_windows_ok: bool = True,
     close_handle_ok: bool = True,
+    query_process_times_ok: bool = True,
+    creation_times: dict[int, int] | None = None,
     thread_id: int = 1,
     class_name_ok: bool = True,
     reported_process_id: int | None = None,
@@ -229,6 +231,25 @@ def install_process_discovery_apis(
         buffer.value = executable_paths[process_handle - 50000]
         return True
 
+    def get_process_times(
+        process_handle: int,
+        creation_time: object,
+        _exit_time: object,
+        _kernel_time: object,
+        _user_time: object,
+    ) -> bool:
+        if not query_process_times_ok:
+            return False
+        process_id = process_handle - 50000
+        ticks = (
+            creation_times[process_id]
+            if creation_times is not None
+            else process_id * 10
+        )
+        creation_time._obj.low_date_time = ticks & 0xFFFFFFFF
+        creation_time._obj.high_date_time = ticks >> 32
+        return True
+
     def close_handle(process_handle: int) -> bool:
         closed_handles.append(process_handle)
         return close_handle_ok
@@ -240,6 +261,7 @@ def install_process_discovery_apis(
     kernel32 = type("FakeProcessKernel32", (), {})()
     kernel32.OpenProcess = FakeNativeCallable(open_process)
     kernel32.QueryFullProcessImageNameW = FakeNativeCallable(query_image_path)
+    kernel32.GetProcessTimes = FakeNativeCallable(get_process_times)
     kernel32.CloseHandle = FakeNativeCallable(close_handle)
     libraries = {"user32": user32, "kernel32": kernel32}
     monkeypatch.setattr(
@@ -385,7 +407,7 @@ def test_terminal_window_enumerator_matches_exact_executable_path(
     )
 
     assert chart_capture_module._enumerate_terminal_windows(terminal) == [
-        chart_capture_module._TerminalWindow(1234, 101)
+        chart_capture_module._TerminalWindow(1234, 101, 12340)
     ]
     assert closed == [1234 + 50000, 5678 + 50000]
 
@@ -426,6 +448,7 @@ def test_terminal_window_enumerator_skips_windows_with_unreadable_class_names(
         ({"reported_process_id": 0}, "Could not identify the process"),
         ({"open_process_ok": False}, "Could not inspect MT5 process"),
         ({"query_path_ok": False}, "Could not read executable path"),
+        ({"query_process_times_ok": False}, "Could not read creation time"),
         ({"close_handle_ok": False}, "Could not close process handle"),
     ],
 )
@@ -479,7 +502,7 @@ def test_terminal_window_enumerator_is_windows_only(
 def test_capture_chart_waits_for_matching_terminal_window_to_appear(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    selected = chart_capture_module._TerminalWindow(1234, 101)
+    selected = chart_capture_module._TerminalWindow(1234, 101, 0)
     calls = 0
     clock = [0.0]
 
@@ -508,8 +531,8 @@ def test_capture_chart_waits_for_matching_terminal_window_to_appear(
 
 def test_capture_chart_rejects_multiple_matching_terminal_processes(tmp_path: Path) -> None:
     windows = [
-        chart_capture_module._TerminalWindow(1234, 101),
-        chart_capture_module._TerminalWindow(5678, 202),
+        chart_capture_module._TerminalWindow(1234, 101, 0),
+        chart_capture_module._TerminalWindow(5678, 202, 0),
     ]
     adapter, application, screen = make_adapter(
         tmp_path,
@@ -536,7 +559,7 @@ def test_capture_chart_rejects_unexpected_connected_process_id(tmp_path: Path) -
 def test_capture_chart_rejects_main_window_handle_mismatch(tmp_path: Path) -> None:
     adapter, _, screen = make_adapter(
         tmp_path,
-        terminal_window_enumerator=lambda _path: [chart_capture_module._TerminalWindow(1234, 999)],
+        terminal_window_enumerator=lambda _path: [chart_capture_module._TerminalWindow(1234, 999, 0)],
     )
 
     with pytest.raises(ChartCaptureError, match="main window changed during discovery"):
@@ -564,9 +587,33 @@ def test_capture_chart_discards_image_when_connected_process_changes_during_capt
     assert screen.region == FakeRegion(0, 74, 1366, 360)
 
 
+def test_capture_chart_rejects_restarted_process_with_reused_pid_and_window_handle(
+    tmp_path: Path,
+) -> None:
+    original = chart_capture_module._TerminalWindow(1234, 101, 10_000)
+    restarted = chart_capture_module._TerminalWindow(1234, 101, 20_000)
+    calls = 0
+
+    def enumerate_windows(_: Path) -> list[object]:
+        nonlocal calls
+        calls += 1
+        return [original] if calls < 3 else [restarted]
+
+    adapter, _, screen = make_adapter(
+        tmp_path,
+        terminal_window_enumerator=enumerate_windows,
+    )
+
+    with pytest.raises(ChartCaptureError, match="identity changed during capture"):
+        adapter.capture_chart()
+
+    assert calls == 3
+    assert screen.region == FakeRegion(0, 74, 1366, 360)
+
+
 def test_capture_chart_rejects_terminal_identity_change_before_capture(tmp_path: Path) -> None:
-    selected = chart_capture_module._TerminalWindow(1234, 101)
-    changed = chart_capture_module._TerminalWindow(5678, 202)
+    selected = chart_capture_module._TerminalWindow(1234, 101, 0)
+    changed = chart_capture_module._TerminalWindow(5678, 202, 0)
     calls = 0
 
     def enumerate_windows(_: Path) -> list[object]:
@@ -588,7 +635,7 @@ def test_capture_chart_rejects_terminal_identity_change_before_capture(tmp_path:
 def test_capture_chart_discards_image_when_terminal_identity_changes_after_capture(
     tmp_path: Path,
 ) -> None:
-    selected = chart_capture_module._TerminalWindow(1234, 101)
+    selected = chart_capture_module._TerminalWindow(1234, 101, 0)
     calls = 0
 
     def enumerate_windows(_: Path) -> list[object]:

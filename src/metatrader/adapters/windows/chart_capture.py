@@ -133,10 +133,18 @@ class _ChartIdentity:
     timeframe: str
 
 
+class _FileTime(ctypes.Structure):
+    _fields_ = [
+        ("low_date_time", ctypes.c_uint32),
+        ("high_date_time", ctypes.c_uint32),
+    ]
+
+
 @dataclass(frozen=True, slots=True)
 class _TerminalWindow:
     process_id: int
     handle: int
+    creation_time: int
 
 
 def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
@@ -172,6 +180,15 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
         ctypes.POINTER(ctypes.c_ulong),
     ]
     query_image_path.restype = ctypes.c_int
+    get_process_times = kernel32.GetProcessTimes
+    get_process_times.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(_FileTime),
+        ctypes.POINTER(_FileTime),
+        ctypes.POINTER(_FileTime),
+        ctypes.POINTER(_FileTime),
+    ]
+    get_process_times.restype = ctypes.c_int
     close_handle = kernel32.CloseHandle
     close_handle.argtypes = [ctypes.c_void_p]
     close_handle.restype = ctypes.c_int
@@ -212,7 +229,30 @@ def _enumerate_terminal_windows(terminal_path: Path) -> list[_TerminalWindow]:
                 return False
             actual_path = ntpath.normcase(ntpath.normpath(image_path.value))
             if actual_path == expected_path:
-                matches.append(_TerminalWindow(process_id.value, handle))
+                creation_time = _FileTime()
+                exit_time = _FileTime()
+                kernel_time = _FileTime()
+                user_time = _FileTime()
+                if not get_process_times(
+                    process_handle,
+                    ctypes.byref(creation_time),
+                    ctypes.byref(exit_time),
+                    ctypes.byref(kernel_time),
+                    ctypes.byref(user_time),
+                ):
+                    failures.append(
+                        f"Could not read creation time for MT5 process {process_id.value}"
+                    )
+                    return False
+                creation_ticks = (
+                    creation_time.high_date_time << 32
+                ) | creation_time.low_date_time
+                if creation_ticks == 0:
+                    failures.append(
+                        f"Invalid creation time for MT5 process {process_id.value}"
+                    )
+                    return False
+                matches.append(_TerminalWindow(process_id.value, handle, creation_ticks))
         finally:
             if not close_handle(process_handle):
                 failures.append(
