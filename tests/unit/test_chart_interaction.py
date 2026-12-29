@@ -81,3 +81,60 @@ def test_chart_capture_rejects_missing_symbol_or_timeframe(symbol: str, timefram
             timeframe=timeframe,
             viewport=ScreenRect(left=0, top=0, width=100, height=100),
         )
+
+
+@pytest.mark.parametrize(
+    ("x", "y"),
+    [
+        (1.5, 0),
+        (0, 2.5),
+        (True, 0),
+        (0, False),
+        ("1", 0),
+        (0, "2"),
+        (None, 0),
+        (0, None),
+    ],
+)
+def test_screen_point_rejects_non_integer_coordinates(x: object, y: object) -> None:
+    with pytest.raises(TypeError, match="must be an integer"):
+        ScreenPoint(x=x, y=y)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("left", 1.5),
+        ("left", True),
+        ("left", "1"),
+        ("left", None),
+        ("top", 1.5),
+        ("top", True),
+        ("top", "1"),
+        ("top", None),
+        ("width", 1.5),
+        ("width", True),
+        ("width", "100"),
+        ("width", None),
+        ("height", 1.5),
+        ("height", True),
+        ("height", "100"),
+        ("height", None),
+    ],
+)
+def test_screen_rectangle_rejects_non_integer_fields(field: str, value: object) -> None:
+    values: dict[str, int | object] = {
+        "left": 0,
+        "top": 0,
+        "width": 100,
+        "height": 100,
+    }
+    values[field] = value
+    with pytest.raises(TypeError, match=f"{field} must be an integer"):
+        ScreenRect(**values)  # type: ignore[arg-type]
+
+
+def test_screen_rectangle_accepts_integer_geometry() -> None:
+    assert ScreenRect(left=0, top=0, width=1, height=1) == ScreenRect(
+        left=0, top=0, width=1, height=1
+    )

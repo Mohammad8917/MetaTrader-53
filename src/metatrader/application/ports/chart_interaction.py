@@ -16,12 +16,19 @@ DrawingTool = Literal[
 ]
 
 
+def _require_integer(value: int, field: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{field} must be an integer")
+
+
 @dataclass(frozen=True, slots=True)
 class ScreenPoint:
     x: int
     y: int
 
     def __post_init__(self) -> None:
+        _require_integer(self.x, "x")
+        _require_integer(self.y, "y")
         if self.x < 0 or self.y < 0:
             raise ValueError("Screen coordinates must be non-negative")
 
@@ -34,6 +41,10 @@ class ScreenRect:
     height: int
 
     def __post_init__(self) -> None:
+        _require_integer(self.left, "left")
+        _require_integer(self.top, "top")
+        _require_integer(self.width, "width")
+        _require_integer(self.height, "height")
         if self.left < 0 or self.top < 0:
             raise ValueError("Screen rectangle origin must be non-negative")
         if self.width <= 0 or self.height <= 0:
